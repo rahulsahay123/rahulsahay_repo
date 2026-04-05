@@ -1296,15 +1296,6 @@ SHOW WAREHOUSES LIKE 'COCO_%';
 
 ---
 
-## Next Steps
 
-Now that you've completed this lab, you can:
-
-1. **Apply to your real environment:** Use the same RBAC patterns to control CoCo access for your team
-2. **Set up cost monitoring:** Deploy the usage monitoring queries from Step 8.5 on a schedule
-3. **Read the companion article:** See `Medium_Article_CoCo_RBAC_Security.md` for the conceptual deep-dive behind this lab
-4. **Explore CoCo further:** Try CoCo with dbt projects, Jupyter notebooks, and Streamlit apps in Snowflake Workspaces
-
----
 
 
