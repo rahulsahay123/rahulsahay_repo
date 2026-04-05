@@ -6,4 +6,4 @@
 - [Overview](Snowflake-Quickstart/README.md)
   - [Cortex Code](Snowflake-Quickstart/Snowflake-CortexCode/README.md)
     - [Cost Management](Snowflake-Quickstart/Snowflake-CortexCode/CoCo_CostManagement/CostManagement.md)
-    - - [RBAC](Snowflake-Quickstart/Snowflake-CortexCode/coco_rbac.md)
+    - [RBAC](Snowflake-Quickstart/Snowflake-CortexCode/coco_rbac.md)
