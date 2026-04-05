@@ -923,4 +923,7 @@ SHOW ALERTS LIKE 'coco%';
 CALL SNOWFLAKE.LOCAL.ACCOUNT_ROOT_BUDGET!GET_SPENDING_HISTORY();
 ```
 
+## 📖 Related Article
 
+Read the full write-up on Medium:
+[Cortex Code in Snowflake — How to Use It Without Burning Credits](https://medium.com/towards-artificial-intelligence/cortex-code-in-snowflake-how-to-use-it-without-burning-credits-f9e3c650aa78)
