@@ -1,0 +1,13 @@
+# Cortex Code
+
+Use cases built using Snowflake Cortex — Snowflake's native AI/ML capabilities.
+
+🔗 GitHub: [Snowflake-CortexCode](https://github.com/rahulsahay_repo/tree/main/Snowflake-Quickstart/Snowflake-CortexCode)
+
+---
+
+## Use Cases
+
+| Use Case | Description |
+|---|---|
+| [Cost Management](CoCo_CostManagement/CostManagement.md) | Managing and optimizing Snowflake costs using Cortex |
