@@ -81,7 +81,7 @@ Before diving into the lab, let's understand the billing flow:
 │  3. CoCo generates response ──→ Output tokens consumed               │
 │  4. CoCo runs SQL on your warehouse ──→ Warehouse credits consumed   │
 │                                                                      │
-│  Token credits (steps 1-3): Billed as serverless CoCo usage         │
+│  Token credits (steps 1-3): Billed as serverless CoCo usage          │
 │  Warehouse credits (step 4): Billed as normal warehouse compute      │
 │                                                                      │
 │  Two separate bills. Two separate monitoring views.                  │
