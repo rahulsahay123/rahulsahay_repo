@@ -12,4 +12,4 @@ Use cases built using Snowflake Cortex — Snowflake's native AI/ML capabilities
 |---|---|
 | [Cost Management](CoCo_CostManagement/CostManagement.md) | Managing and optimizing Snowflake costs using Cortex |
 | [RBAC](coco_rbac.md) | Role-based access control using Cortex |
-| [Agent Custom Skills](CoCo_Agent_CustomSkills/Agents_CustomSkills.md) |
+| [Agent Custom Skills](CoCo_Agent_CustomSkills/Agents_CustomSkills.md) |Building custom skills using Snowflake Cortex Agents|
