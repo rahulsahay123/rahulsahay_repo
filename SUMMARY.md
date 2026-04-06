@@ -7,3 +7,4 @@
   - [Cortex Code](Snowflake-Quickstart/Snowflake-CortexCode/README.md)
     - [Cost Management](Snowflake-Quickstart/Snowflake-CortexCode/CoCo_CostManagement/CostManagement.md)
     - [RoleBased Access Control For CoCo](Snowflake-Quickstart/Snowflake-CortexCode/rbac/coco_rbac.md)
+    - [Agent_CustomSkills](Snowflake-Quickstart/Snowflake-CortexCode/CoCo_Agent_CustomSkills.md)
