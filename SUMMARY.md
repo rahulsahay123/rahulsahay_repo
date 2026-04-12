@@ -8,13 +8,7 @@
   - [RoleBased Access Control](Snowflake-Quickstart/Snowflake-CortexCode/coco_rbac.md)
   - [Agent Custom Skills](Snowflake-Quickstart/Snowflake-CortexCode/CoCo_Agent_CustomSkills/Agents_CustomSkills.md)
   - [Data Privacy](Snowflake-Quickstart/Snowflake-CortexCode/CoCo_Data_Privacy/Data_Privacy.md)
-  <!-- Add new CoCo / DS / Agentic quickstarts here:
-  - [New Quickstart](Snowflake-Quickstart/Snowflake-CortexCode/CoCo_NewTopic/NewTopic.md)
-  -->
 - [Use Cases](Snowflake-Quickstart/Snowflake-UseCases/README.md)
-  <!-- Add Snowflake use cases here (non-CoCo):
-  - [Use Case Name](Snowflake-Quickstart/Snowflake-UseCases/usecase-name.md)
-  -->
 
 ## Thought Leadership
 - [Articles](thought-leadership/README.md)
