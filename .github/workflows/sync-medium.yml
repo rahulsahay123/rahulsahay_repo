@@ -51,27 +51,42 @@ jobs:
 
           print("Matched articles: " + str(len(articles)))
 
-          cards = ""
-          for a in articles:
-              cards += "### " + a['title'] + "\n\n"
-              cards += "Published: " + a['date'] + "\n\n"
-              cards += "[Read on Medium](" + a['link'] + ")\n\n"
-              cards += "---\n\n"
+          rows = ""
+          for i, a in enumerate(articles, 1):
+              rows += "| " + str(i) + " | " + a['title'] + " | Towards AI | " + a['date'] + " | [Read](" + a['link'] + ") |\n"
 
-          if not cards:
-              cards = "> Articles coming soon.\n\n"
+          if not rows:
+              rows = "| - | No articles found yet | - | - | - |\n"
 
           total = str(len(articles))
 
           content = "# Thought Leadership\n\n"
-          content += "I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack.\n\n"
-          content += "Follow me on Medium: [medium.com/@rahulsahay123](https://medium.com/@rahulsahay123)\n\n"
+          content += "> Associate Director - Technical Presales | Snowflake Expert | 5x Snowflake Certified\n\n"
           content += "---\n\n"
-          content += "## Published Articles - Towards AI\n\n"
-          content += "> " + total + " articles published | Auto-updated daily\n\n"
+          content += "## About My Writing\n\n"
+          content += "I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack — all based on real hands-on experience building production-grade solutions.\n\n"
+          content += "| | |\n"
+          content += "|---|---|\n"
+          content += "| Platform | Medium |\n"
+          content += "| Publication | Towards AI |\n"
+          content += "| Focus | Snowflake, CoCo, Data Science, Agentic AI |\n"
+          content += "| Profile | [medium.com/@rahulsahay123](https://medium.com/@rahulsahay123) |\n\n"
           content += "---\n\n"
-          content += cards
-          content += "> New articles appear here automatically.\n"
+          content += "## Published Articles\n\n"
+          content += "> " + total + " articles published in **Towards AI** | Auto-updated daily\n\n"
+          content += "| # | Article | Publication | Date | Link |\n"
+          content += "|---|---|---|---|---|\n"
+          content += rows
+          content += "\n---\n\n"
+          content += "## Topics I Cover\n\n"
+          content += "| Topic | Description |\n"
+          content += "|---|---|\n"
+          content += "| Snowflake Cortex Code | AI assistant inside Snowsight — cost, security, agents |\n"
+          content += "| Data Science with CoCo | EDA, forecasting, anomaly detection — without leaving Snowflake |\n"
+          content += "| Agentic AI | Building autonomous workflows using Cortex Agents |\n"
+          content += "| Presales Insights | Translating technical depth into business value |\n\n"
+          content += "---\n\n"
+          content += "> New articles appear here automatically every morning. Follow on [Medium](https://medium.com/@rahulsahay123) to get notified.\n"
 
           os.makedirs("thought-leadership", exist_ok=True)
           with open("thought-leadership/README.md", "w") as f:
