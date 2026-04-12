@@ -18,8 +18,6 @@
 
 ## Presales
 - [Overview](presales/README.md)
-  - [Case Studies](presales/case-studies/README.md)
-  - [Frameworks](presales/frameworks/README.md)
 
 ## Other Technologies
 - [Overview](Other-Technologies/README.md)
