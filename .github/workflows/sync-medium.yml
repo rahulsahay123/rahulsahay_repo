@@ -46,7 +46,6 @@ jobs:
                       'title': entry.title,
                       'link': link,
                       'date': pub_date,
-                      'summary': entry.get('summary', '')[:150].strip() if entry.get('summary') else ''
                   })
                   print("Matched: " + entry.title)
 
@@ -54,24 +53,25 @@ jobs:
 
           cards = ""
           for a in articles:
-              cards += "### " + a['title'] + "\n"
-              cards += "📅 " + a['date'] + " | [Read on Medium →](" + a['link'] + ")\n\n"
+              cards += "### " + a['title'] + "\n\n"
+              cards += "Published: " + a['date'] + "\n\n"
+              cards += "[Read on Medium](" + a['link'] + ")\n\n"
               cards += "---\n\n"
 
           if not cards:
-              cards = "> 🚧 Articles coming soon.\n\n"
+              cards = "> Articles coming soon.\n\n"
 
           total = str(len(articles))
 
-          content = "# Thought Leadership ✍️\n\n"
-          content += "I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack — all based on real hands-on experience.\n\n"
-          content += "🔗 **Medium:** [medium.com/@rahulsahay123](https://medium.com/@rahulsahay123) | **Publication:** Towards AI\n\n"
+          content = "# Thought Leadership\n\n"
+          content += "I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack.\n\n"
+          content += "Follow me on Medium: [medium.com/@rahulsahay123](https://medium.com/@rahulsahay123)\n\n"
           content += "---\n\n"
-          content += "## Published Articles — Towards AI\n\n"
-          content += "> 📚 " + total + " articles published | Auto-updated daily\n\n"
+          content += "## Published Articles - Towards AI\n\n"
+          content += "> " + total + " articles published | Auto-updated daily\n\n"
           content += "---\n\n"
           content += cards
-          content += "> 💡 New articles appear here automatically. Follow on [Medium](https://medium.com/@rahulsahay123) to get notified.\n"
+          content += "> New articles appear here automatically.\n"
 
           os.makedirs("thought-leadership", exist_ok=True)
           with open("thought-leadership/README.md", "w") as f:
