@@ -5,7 +5,7 @@
 ## Snowflake Quickstart
 - [Cortex Code](Snowflake-Quickstart/Snowflake-CortexCode/README.md)
   - [Cost Management](Snowflake-Quickstart/Snowflake-CortexCode/CoCo_CostManagement/CostManagement.md)
-  - [RoleBased Access Control](Snowflake-Quickstart/Snowflake-CortexCode/coco_rbac.md)
+  - [RoleBased Access Control](Snowflake-Quickstart/Snowflake-CortexCode/rbac/coco_rbac.md)
   - [Agent Custom Skills](Snowflake-Quickstart/Snowflake-CortexCode/CoCo_Agent_CustomSkills/Agents_CustomSkills.md)
   - [Data Privacy](Snowflake-Quickstart/Snowflake-CortexCode/CoCo_Data_Privacy/Data_Privacy.md)
 - [Use Cases](Snowflake-Quickstart/Snowflake-UseCases/README.md)
