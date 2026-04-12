@@ -28,18 +28,32 @@ jobs:
 
           feed = feedparser.parse("https://medium.com/feed/@rahulsahay123")
 
+          print("Total entries found: " + str(len(feed.entries)))
+
           articles = []
           for entry in feed.entries:
-              if 'towards-artificial-intelligence' in entry.get('link', ''):
+              link = entry.get('link', '')
+              print("Checking: " + link)
+              # Check both publication URL patterns
+              if 'towards-artificial-intelligence' in link or 'pub.towardsai.net' in link:
+                  pub_date = ''
+                  if hasattr(entry, 'published'):
+                      pub_date = entry.published[:10]
                   articles.append({
                       'title': entry.title,
-                      'link': entry.link,
-                      'date': entry.published[:10] if hasattr(entry, 'published') else 'N/A',
+                      'link': link,
+                      'date': pub_date,
                   })
+                  print("Matched: " + entry.title)
+
+          print("Matched articles: " + str(len(articles)))
 
           rows = ""
           for a in articles:
               rows += "| " + a['title'] + " | " + a['date'] + " | [Read](" + a['link'] + ") |\n"
+
+          if not rows:
+              rows = "| No articles found yet | | |\n"
 
           content = "# Thought Leadership\n\n"
           content += "I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack on Medium.\n\n"
@@ -56,7 +70,7 @@ jobs:
           with open("thought-leadership/README.md", "w") as f:
               f.write(content)
 
-          print("Written " + str(len(articles)) + " articles")
+          print("Done")
           EOF
 
       - name: Run sync script
