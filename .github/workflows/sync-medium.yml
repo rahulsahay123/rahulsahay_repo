@@ -1,0 +1,76 @@
+name: Sync Medium Articles
+
+on:
+  schedule:
+    - cron: '0 6 * * *'   # runs every day at 6am UTC
+  workflow_dispatch:        # allows manual trigger
+
+jobs:
+  sync-medium:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install feedparser
+
+      - name: Fetch and filter Towards AI articles
+        run: |
+          python3 << 'PYEOF'
+          import feedparser
+          import os
+
+          feed = feedparser.parse("https://medium.com/feed/@rahulsahay123")
+
+          towards_ai_articles = []
+          for entry in feed.entries:
+              if 'towards-artificial-intelligence' in entry.get('link', ''):
+                  towards_ai_articles.append({
+                      'title': entry.title,
+                      'link': entry.link,
+                      'date': entry.published[:10] if hasattr(entry, 'published') else 'N/A',
+                  })
+
+          rows = ""
+          for a in towards_ai_articles:
+              rows += f"| {a['title']} | {a['date']} | [Read]({a['link']}) |\n"
+
+          content = f"""# Thought Leadership
+
+I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack on Medium — all based on real hands-on experience.
+
+🔗 Follow me on Medium: [medium.com/@rahulsahay123](https://medium.com/@rahulsahay123)
+
+---
+
+## Published Articles — Towards AI
+
+| Article | Date | Link |
+|---|---|---|
+{rows}
+---
+
+> 💡 This list is automatically updated daily via GitHub Actions.
+"""
+
+          os.makedirs("thought-leadership", exist_ok=True)
+          with open("thought-leadership/README.md", "w") as f:
+              f.write(content)
+
+          print(f"Written {len(towards_ai_articles)} articles")
+          PYEOF
+
+      - name: Commit and push if changed
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add thought-leadership/README.md
+          git diff --cached --quiet || git commit -m "chore: auto-sync Medium Towards AI articles"
+          git push
