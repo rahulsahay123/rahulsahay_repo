@@ -25,6 +25,7 @@ jobs:
         run: |
           cat > sync_medium.py << 'EOF'
           import feedparser, os
+          from datetime import datetime
 
           feed = feedparser.parse("https://medium.com/feed/@rahulsahay123")
 
@@ -33,38 +34,44 @@ jobs:
           articles = []
           for entry in feed.entries:
               link = entry.get('link', '')
-              print("Checking: " + link)
-              # Check both publication URL patterns
               if 'towards-artificial-intelligence' in link or 'pub.towardsai.net' in link:
                   pub_date = ''
                   if hasattr(entry, 'published'):
-                      pub_date = entry.published[:10]
+                      try:
+                          dt = datetime.strptime(entry.published[:16], "%a, %d %b %Y")
+                          pub_date = dt.strftime("%b %d, %Y")
+                      except:
+                          pub_date = entry.published[:10]
                   articles.append({
                       'title': entry.title,
                       'link': link,
                       'date': pub_date,
+                      'summary': entry.get('summary', '')[:150].strip() if entry.get('summary') else ''
                   })
                   print("Matched: " + entry.title)
 
           print("Matched articles: " + str(len(articles)))
 
-          rows = ""
+          cards = ""
           for a in articles:
-              rows += "| " + a['title'] + " | " + a['date'] + " | [Read](" + a['link'] + ") |\n"
+              cards += "### " + a['title'] + "\n"
+              cards += "📅 " + a['date'] + " | [Read on Medium →](" + a['link'] + ")\n\n"
+              cards += "---\n\n"
 
-          if not rows:
-              rows = "| No articles found yet | | |\n"
+          if not cards:
+              cards = "> 🚧 Articles coming soon.\n\n"
 
-          content = "# Thought Leadership\n\n"
-          content += "I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack on Medium.\n\n"
-          content += "Follow me on Medium: [medium.com/@rahulsahay123](https://medium.com/@rahulsahay123)\n\n"
+          total = str(len(articles))
+
+          content = "# Thought Leadership ✍️\n\n"
+          content += "I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack — all based on real hands-on experience.\n\n"
+          content += "🔗 **Medium:** [medium.com/@rahulsahay123](https://medium.com/@rahulsahay123) | **Publication:** Towards AI\n\n"
           content += "---\n\n"
-          content += "## Published Articles - Towards AI\n\n"
-          content += "| Article | Date | Link |\n"
-          content += "|---|---|---|\n"
-          content += rows
-          content += "\n---\n\n"
-          content += "> This list is automatically updated daily via GitHub Actions.\n"
+          content += "## Published Articles — Towards AI\n\n"
+          content += "> 📚 " + total + " articles published | Auto-updated daily\n\n"
+          content += "---\n\n"
+          content += cards
+          content += "> 💡 New articles appear here automatically. Follow on [Medium](https://medium.com/@rahulsahay123) to get notified.\n"
 
           os.makedirs("thought-leadership", exist_ok=True)
           with open("thought-leadership/README.md", "w") as f:
