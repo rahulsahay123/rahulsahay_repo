@@ -21,3 +21,4 @@
 
 ## Other Technologies
 - [Overview](Other-Technologies/README.md)
+  - [Prospect Intelligence](Other-Technologies/Prospect-Intelligence/Prospect-Intelligence-Agent.md)
