@@ -31,6 +31,3 @@ This section covers my presales approach — discovery, technical demos, value a
 
 > 🚧 Case studies and frameworks coming soon.
 
----
-
-> 🚧 Content being added — check back soon.
