@@ -4,29 +4,18 @@ import os
 
 load_dotenv()
 
-# ── Owner credentials — fallback only, never exposed to UI ──
-_OWNER_URI  = os.getenv("NEO4J_URI", "")
-_OWNER_USER = os.getenv("NEO4J_USERNAME", "neo4j")
-_OWNER_PASS = os.getenv("NEO4J_PASSWORD", "")
-
-GLOBAL_SPEND_CAP = 1.00  # USD
+NEO4J_URI      = os.getenv("NEO4J_URI")
+NEO4J_USERNAME = os.getenv("NEO4J_USERNAME", "neo4j")
+NEO4J_PASSWORD = os.getenv("NEO4J_PASSWORD")
 
 
-def get_driver(uri=None, username=None, password=None):
-    """
-    Returns a Neo4j driver.
-    If credentials are provided (customer mode), use those.
-    Otherwise fall back to owner credentials from secrets.
-    """
-    uri      = uri      or _OWNER_URI
-    username = username or _OWNER_USER
-    password = password or _OWNER_PASS
-    return GraphDatabase.driver(uri, auth=(username, password))
+def get_driver():
+    return GraphDatabase.driver(NEO4J_URI, auth=(NEO4J_USERNAME, NEO4J_PASSWORD))
 
 
-def test_connection(uri=None, username=None, password=None):
+def test_connection():
     try:
-        driver = get_driver(uri, username, password)
+        driver = get_driver()
         driver.verify_connectivity()
         print("✅ Connected to Neo4j successfully!")
         driver.close()
@@ -36,48 +25,8 @@ def test_connection(uri=None, username=None, password=None):
         return False
 
 
-# ── Global spend tracking ────────────────────────────────
-# Always uses owner DB for spend tracking regardless of customer creds
-
-def get_global_spend() -> float:
+def write_to_graph(entities: dict):
     driver = get_driver()
-    try:
-        with driver.session() as session:
-            result = session.run("""
-                MERGE (g:GlobalConfig {id: 'spend_tracker'})
-                ON CREATE SET g.total_spend = 0.0
-                RETURN g.total_spend AS spend
-            """)
-            return float(result.single()["spend"])
-    except Exception:
-        return 0.0
-    finally:
-        driver.close()
-
-
-def add_global_spend(amount: float):
-    driver = get_driver()
-    try:
-        with driver.session() as session:
-            session.run("""
-                MERGE (g:GlobalConfig {id: 'spend_tracker'})
-                ON CREATE SET g.total_spend = 0.0
-                SET g.total_spend = g.total_spend + $amount
-            """, amount=amount)
-    except Exception as e:
-        print(f"Spend update failed: {e}")
-    finally:
-        driver.close()
-
-
-def is_cap_reached() -> bool:
-    return get_global_spend() >= GLOBAL_SPEND_CAP
-
-
-# ── Graph write ──────────────────────────────────────────
-
-def write_to_graph(entities: dict, uri=None, username=None, password=None):
-    driver = get_driver(uri, username, password)
     with driver.session() as session:
         company  = entities.get("company", "Unknown")
         industry = entities.get("industry", "")
@@ -130,17 +79,12 @@ def write_to_graph(entities: dict, uri=None, username=None, password=None):
     print(f"✅ Graph updated for {company}")
 
 
-# ── Graph read ───────────────────────────────────────────
-
-def read_graph(uri=None, username=None, password=None):
-    driver = get_driver(uri, username, password)
+def read_graph():
+    driver = get_driver()
     nodes  = []
     edges  = []
     with driver.session() as session:
-        result = session.run(
-            "MATCH (n) WHERE NOT n:GlobalConfig "
-            "RETURN n, labels(n) as labels"
-        )
+        result = session.run("MATCH (n) RETURN n, labels(n) as labels")
         for record in result:
             node  = record["n"]
             label = record["labels"][0] if record["labels"] else "Unknown"
@@ -150,9 +94,7 @@ def read_graph(uri=None, username=None, password=None):
                 "label": label
             })
         result = session.run(
-            "MATCH (a)-[r]->(b) "
-            "WHERE NOT a:GlobalConfig AND NOT b:GlobalConfig "
-            "RETURN a, b, type(r) as rel_type"
+            "MATCH (a)-[r]->(b) RETURN a, b, type(r) as rel_type"
         )
         for record in result:
             edges.append({
@@ -164,8 +106,8 @@ def read_graph(uri=None, username=None, password=None):
     return nodes, edges
 
 
-def run_cypher(query: str, uri=None, username=None, password=None) -> list:
-    driver  = get_driver(uri, username, password)
+def run_cypher(query: str) -> list:
+    driver  = get_driver()
     results = []
     try:
         with driver.session() as session:
@@ -179,8 +121,8 @@ def run_cypher(query: str, uri=None, username=None, password=None) -> list:
     return results
 
 
-def get_graph_stats(uri=None, username=None, password=None) -> dict:
-    driver = get_driver(uri, username, password)
+def get_graph_stats() -> dict:
+    driver = get_driver()
     stats  = {}
     with driver.session() as session:
         for label in ["Company", "Tool", "PainPoint", "UseCase",
