@@ -16,12 +16,13 @@ import tempfile
 
 load_dotenv()
 
-# ══════════════════════════════════════════════════════
-# ALL SECRETS LOADED SERVER-SIDE ONLY — NEVER IN UI
-# ══════════════════════════════════════════════════════
-OWNER_API_KEY  = os.getenv("ANTHROPIC_API_KEY", "")
-# Neo4j credentials used only in graph.py via dotenv/secrets
-# No need to reference them here — graph.py loads them independently
+# ══════════════════════════════════════════════════════════
+# ALL OWNER SECRETS — LOADED SERVER-SIDE ONLY, NEVER IN UI
+# ══════════════════════════════════════════════════════════
+OWNER_API_KEY   = os.getenv("ANTHROPIC_API_KEY", "")
+OWNER_NEO4J_URI = os.getenv("NEO4J_URI", "")
+OWNER_NEO4J_USR = os.getenv("NEO4J_USERNAME", "neo4j")
+OWNER_NEO4J_PWD = os.getenv("NEO4J_PASSWORD", "")
 
 st.set_page_config(
     page_title="Prospect Intelligence Agent",
@@ -111,17 +112,25 @@ st.markdown("""
         padding: 14px 18px; font-size: 0.9em;
         color: #5a0000 !important; margin-bottom: 14px;
     }
-    .key-info {
+    .cred-info {
         background: rgba(255,255,255,0.06);
         border: 1px solid rgba(255,255,255,0.12);
         border-radius: 8px; padding: 8px 12px; margin-bottom: 8px;
         font-size: 0.78em; color: #a0c8e8 !important; line-height: 1.5;
     }
-    .db-info {
-        background: rgba(255,255,255,0.06);
-        border: 1px solid rgba(255,255,255,0.12);
-        border-radius: 8px; padding: 8px 12px; margin-bottom: 8px;
-        font-size: 0.78em; color: #a0c8e8 !important;
+    .mode-badge-demo {
+        background: rgba(0,200,100,0.15);
+        border: 1px solid rgba(0,200,100,0.3);
+        border-radius: 6px; padding: 4px 10px;
+        font-size: 0.75em; color: #80e8a0 !important;
+        display: inline-block; margin-bottom: 6px;
+    }
+    .mode-badge-customer {
+        background: rgba(100,150,255,0.15);
+        border: 1px solid rgba(100,150,255,0.3);
+        border-radius: 6px; padding: 4px 10px;
+        font-size: 0.75em; color: #a0c0ff !important;
+        display: inline-block; margin-bottom: 6px;
     }
     .chat-user {
         background: #e8f0fb; border: 1px solid #b0c8e8;
@@ -182,7 +191,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# ── Header ──────────────────────────────────────────────
+# ── Header ───────────────────────────────────────────────
 st.markdown("""
 <div style='text-align:center; padding:14px 0 4px 0;'>
     <h1 style='font-size:2.3em; margin-bottom:4px;'>🔍 Prospect Intelligence Agent</h1>
@@ -213,49 +222,81 @@ with st.sidebar:
     </div>
     """, unsafe_allow_html=True)
 
-    # ── API Key — secure ────────────────────────────────
-    st.markdown("#### 🔑 API Key")
+    # ── Anthropic API Key — secure ───────────────────────
+    st.markdown("#### 🔑 AI API Key")
     if OWNER_API_KEY:
         st.markdown("""
-        <div class='key-info'>
+        <div class='cred-info'>
         ✅ Demo key active — app is ready to use.<br>
-        Optionally enter your own key to use your own quota.
+        Enter your own key below to use your own quota.
         </div>
         """, unsafe_allow_html=True)
     else:
         st.markdown("""
-        <div class='key-info'>
+        <div class='cred-info'>
         ⚠️ No demo key configured.<br>
-        Please enter your own Anthropic API key below.
+        Please enter your Anthropic API key below.
         </div>
         """, unsafe_allow_html=True)
 
-    user_provided_key = st.text_input(
-        "Your Anthropic API Key (optional)",
+    user_api_key = st.text_input(
+        "Anthropic API Key",
         type="password",
         placeholder="sk-ant-... (optional)",
-        value="",                          # ← NEVER pre-fill
+        value="",                       # ← NEVER pre-fill
         label_visibility="collapsed"
     )
-    # Resolve key entirely in backend — never shown in UI
-    anthropic_key = user_provided_key.strip() if user_provided_key.strip() else OWNER_API_KEY
+    # Resolve — owner key stays server-side only
+    anthropic_key = user_api_key.strip() if user_api_key.strip() else OWNER_API_KEY
 
-    # ── Database — secure ───────────────────────────────
+    # ── Neo4j credentials — secure ───────────────────────
     st.markdown("#### 🗄️ Database")
-    st.markdown("""
-    <div class='db-info'>
-    🔒 Database connection is configured securely on the server.<br>
-    No credentials required from users.
-    </div>
-    """, unsafe_allow_html=True)
-    # Neo4j credentials loaded directly in graph.py from secrets
-    # Nothing exposed here
+    if OWNER_NEO4J_URI:
+        st.markdown("""
+        <div class='cred-info'>
+        ✅ Demo database active — app is ready to use.<br>
+        Enter your own Neo4j credentials below to use your own database.
+        </div>
+        """, unsafe_allow_html=True)
+    else:
+        st.markdown("""
+        <div class='cred-info'>
+        ⚠️ No demo database configured.<br>
+        Please enter your Neo4j credentials below.
+        </div>
+        """, unsafe_allow_html=True)
+
+    user_neo4j_uri = st.text_input(
+        "Neo4j URI",
+        placeholder="neo4j+s://... (optional)",
+        value="",                       # ← NEVER pre-fill
+        label_visibility="collapsed"
+    )
+    user_neo4j_pwd = st.text_input(
+        "Neo4j Password",
+        type="password",
+        placeholder="password (optional)",
+        value="",                       # ← NEVER pre-fill
+        label_visibility="collapsed"
+    )
+
+    # Resolve — owner credentials stay server-side only
+    neo4j_uri = user_neo4j_uri.strip() if user_neo4j_uri.strip() else OWNER_NEO4J_URI
+    neo4j_pwd = user_neo4j_pwd.strip() if user_neo4j_pwd.strip() else OWNER_NEO4J_PWD
+    neo4j_usr = "neo4j"
+
+    # Show current mode
+    using_own_db = bool(user_neo4j_uri.strip())
+    if using_own_db:
+        st.markdown("<div class='mode-badge-customer'>🔵 Using your database</div>", unsafe_allow_html=True)
+    else:
+        st.markdown("<div class='mode-badge-demo'>🟢 Using demo database</div>", unsafe_allow_html=True)
 
     st.markdown("---")
 
     # Territory stats
     try:
-        stats = get_graph_stats()
+        stats = get_graph_stats(neo4j_uri, neo4j_usr, neo4j_pwd)
         st.markdown("#### 📊 Territory Overview")
         c1, c2 = st.columns(2)
         c1.metric("Companies",   stats.get("Company",   0))
@@ -267,7 +308,7 @@ with st.sidebar:
 
     st.markdown("---")
 
-    # Global spend tracker
+    # Global spend — always owner DB
     st.markdown("#### 🌍 Global Demo Usage")
     try:
         global_spend = get_global_spend()
@@ -334,7 +375,7 @@ with tab1:
     </div>
     """, unsafe_allow_html=True)
 
-    # Cap check
+    # Cap check — only applies when using demo key
     cap_reached = False
     try:
         cap_reached = is_cap_reached() and not is_admin(anthropic_key)
@@ -430,7 +471,6 @@ with tab1:
                 except Exception as e:
                     st.error(f"Something went wrong: {str(e)}")
 
-    # Display brief
     if "brief_text" in st.session_state:
         brief_text = st.session_state["brief_text"]
         company    = st.session_state["company_name"]
@@ -517,7 +557,7 @@ with tab1:
                             if raw.startswith("json"):
                                 raw = raw[4:]
                         entities = json.loads(raw.strip())
-                        write_to_graph(entities)
+                        write_to_graph(entities, neo4j_uri, neo4j_usr, neo4j_pwd)
                         st.success("✅ Saved to knowledge graph!")
                         st.rerun()
                     except json.JSONDecodeError as e:
@@ -542,7 +582,7 @@ with tab2:
     if "chat_history" not in st.session_state:
         st.session_state["chat_history"] = []
 
-    def run_chat_question(question, api_key):
+    def run_chat_question(question, api_key, db_uri, db_usr, db_pwd):
         try:
             client = anthropic.Anthropic(api_key=api_key)
 
@@ -558,7 +598,7 @@ with tab2:
                 add_global_spend(cost)
 
             cypher_query = cypher_resp.content[0].text.strip()
-            results      = run_cypher(cypher_query)
+            results      = run_cypher(cypher_query, db_uri, db_usr, db_pwd)
 
             answer_resp = client.messages.create(
                 model="claude-opus-4-5", max_tokens=400,
@@ -599,7 +639,8 @@ with tab2:
                     st.error("⚠️ No API key available.")
                 else:
                     with st.spinner("Searching territory data..."):
-                        run_chat_question(suggestion, anthropic_key)
+                        run_chat_question(suggestion, anthropic_key,
+                                          neo4j_uri, neo4j_usr, neo4j_pwd)
                     st.rerun()
 
     st.markdown("---")
@@ -625,7 +666,8 @@ with tab2:
             st.error("⚠️ No API key available.")
         elif user_question.strip():
             with st.spinner("Searching territory data..."):
-                run_chat_question(user_question.strip(), anthropic_key)
+                run_chat_question(user_question.strip(), anthropic_key,
+                                  neo4j_uri, neo4j_usr, neo4j_pwd)
             st.rerun()
 
     if st.session_state.get("chat_history"):
@@ -668,7 +710,7 @@ with tab3:
     }
 
     try:
-        nodes, edges = read_graph()
+        nodes, edges = read_graph(neo4j_uri, neo4j_usr, neo4j_pwd)
 
         if not nodes:
             st.info("No data yet — generate a brief and save it to the knowledge graph first!")
