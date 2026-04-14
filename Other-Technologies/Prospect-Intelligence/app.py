@@ -1,10 +1,11 @@
+import sys
+import os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
+
 import streamlit as st
 import anthropic
-import os
 import json
 from dotenv import load_dotenv
-import sys
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 from prompts import BRIEF_PROMPT, EXTRACTION_PROMPT, CYPHER_PROMPT, ANSWER_PROMPT
 from graph import (write_to_graph, read_graph, run_cypher, get_graph_stats,
                    get_global_spend, add_global_spend, is_cap_reached, GLOBAL_SPEND_CAP)
@@ -13,13 +14,16 @@ import tempfile
 
 load_dotenv()
 
-# ══════════════════════════════════════════════════════════
-# ALL OWNER SECRETS — LOADED SERVER-SIDE ONLY, NEVER IN UI
-# ══════════════════════════════════════════════════════════
+# ══════════════════════════════════════════════════════
+# OWNER SECRETS — loaded server-side only, never sent to UI
+# ══════════════════════════════════════════════════════
 OWNER_API_KEY   = os.getenv("ANTHROPIC_API_KEY", "")
 OWNER_NEO4J_URI = os.getenv("NEO4J_URI", "")
-OWNER_NEO4J_USR = os.getenv("NEO4J_USERNAME", "neo4j")
 OWNER_NEO4J_PWD = os.getenv("NEO4J_PASSWORD", "")
+
+# Visual mask — what the UI shows when owner creds are active.
+# Even clicking the eye icon reveals only this string, not the real value.
+MASK = "••••••••••••••••"
 
 st.set_page_config(
     page_title="Prospect Intelligence Agent",
@@ -52,146 +56,129 @@ def session_totals():
 def is_admin(api_key: str) -> bool:
     return bool(OWNER_API_KEY) and api_key.strip() == OWNER_API_KEY.strip()
 
+def resolve_credential(user_input: str, owner_value: str) -> str:
+    """
+    If the user left the mask untouched → use owner value (server-side).
+    If the user cleared it and typed their own → use their value.
+    If the user cleared it entirely → fall back to owner value.
+    """
+    stripped = user_input.strip()
+    if stripped == MASK or stripped == "":
+        return owner_value
+    return stripped
+
 init_token_state()
 
 # ── CSS ─────────────────────────────────────────────────
 st.markdown("""
 <style>
-    .stApp { background-color: #f4f7fb; }
-    .stApp, .stApp p, .stApp li, .stApp span,
-    .stApp label, .stApp div { color: #1a2340; }
+    .stApp { background-color: #eef2f7; }
+    .stApp, .stApp p, .stApp li, .stApp span { color: #1a2340; }
 
     [data-testid="stSidebar"] {
         background: linear-gradient(180deg, #1e3a5f 0%, #162d4e 100%);
         border-right: 1px solid #2d5a8e;
     }
-    [data-testid="stSidebar"] * { color: #d0e4f7 !important; }
-    [data-testid="stSidebar"] h4,
-    [data-testid="stSidebar"] strong { color: #ffffff !important; }
-    [data-testid="stSidebar"] [data-testid="stMetricLabel"] { color: #a0c0e0 !important; }
-    [data-testid="stSidebar"] [data-testid="stMetricValue"] { color: #ffffff !important; }
-    [data-testid="stSidebar"] [data-testid="stMetric"] {
-        background: rgba(255,255,255,0.08) !important;
-        border: 1px solid rgba(255,255,255,0.15) !important;
-    }
+    [data-testid="stSidebar"] * { color: #c8d8f0 !important; }
+    [data-testid="stSidebar"] h4 { color: #ffffff !important; }
+
     .info-card {
-        background: #ffffff; border: 1px solid #c8d8ec;
-        border-radius: 12px; padding: 18px 22px;
-        margin-bottom: 14px; box-shadow: 0 2px 8px rgba(30,58,95,0.07);
+        background: #ffffff; border: 1px solid #c2d4e8;
+        border-radius: 12px; padding: 20px 24px;
+        margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
     }
     [data-testid="stMetric"] {
-        background: #ffffff; border: 1px solid #c8d8ec;
+        background: #ffffff; border: 1px solid #c2d4e8;
         border-radius: 10px; padding: 12px 16px;
-        box-shadow: 0 1px 4px rgba(30,58,95,0.06);
+        box-shadow: 0 1px 4px rgba(0,0,0,0.05);
     }
-    [data-testid="stMetricLabel"] { color: #4a6080 !important; font-size: 0.82em !important; }
-    [data-testid="stMetricValue"] { color: #1a2340 !important; font-weight: 700 !important; }
+    [data-testid="stMetricLabel"] { color: #4a6080 !important; }
+    [data-testid="stMetricValue"] { color: #1a2340 !important; }
+
     .page-desc {
-        background: #e8f0fb; border: 1px solid #b0c8e8;
-        border-left: 4px solid #2a6dd9; border-radius: 8px;
-        padding: 14px 18px; color: #1e3060 !important;
-        font-size: 0.88em; margin-bottom: 22px; line-height: 1.65;
+        background: #dce8f5; border: 1px solid #a8c4e0;
+        border-radius: 10px; padding: 14px 20px;
+        color: #2a4060; font-size: 0.88em;
+        margin-bottom: 24px; line-height: 1.6;
     }
     .disclaimer-bar {
         background: #fff8e8; border: 1px solid #f0d080;
         border-left: 4px solid #e0a800; border-radius: 8px;
         padding: 10px 16px; font-size: 0.82em;
-        color: #5a4000 !important; margin-bottom: 14px;
+        color: #5a4000; margin-bottom: 14px;
     }
     .audit-bar {
         background: #eaf4ea; border: 1px solid #a8d8a8;
         border-radius: 8px; padding: 8px 14px;
-        font-size: 0.82em; color: #1a4020 !important; margin-bottom: 10px;
+        font-size: 0.82em; color: #1a4020; margin-bottom: 10px;
     }
     .cap-warning {
         background: #fff0f0; border: 1px solid #f0a0a0;
         border-left: 4px solid #c0392b; border-radius: 8px;
         padding: 14px 18px; font-size: 0.9em;
-        color: #5a0000 !important; margin-bottom: 14px;
+        color: #5a0000; margin-bottom: 14px;
     }
-    .cred-info {
-        background: rgba(255,255,255,0.06);
-        border: 1px solid rgba(255,255,255,0.12);
-        border-radius: 8px; padding: 8px 12px; margin-bottom: 8px;
-        font-size: 0.78em; color: #a0c8e8 !important; line-height: 1.5;
-    }
-    .mode-badge-demo {
-        background: rgba(0,200,100,0.15);
-        border: 1px solid rgba(0,200,100,0.3);
-        border-radius: 6px; padding: 4px 10px;
-        font-size: 0.75em; color: #80e8a0 !important;
-        display: inline-block; margin-bottom: 6px;
-    }
-    .mode-badge-customer {
-        background: rgba(100,150,255,0.15);
-        border: 1px solid rgba(100,150,255,0.3);
-        border-radius: 6px; padding: 4px 10px;
-        font-size: 0.75em; color: #a0c0ff !important;
-        display: inline-block; margin-bottom: 6px;
+    .cred-hint {
+        font-size: 0.72em; color: #7090b0 !important;
+        margin: 2px 0 6px 0; line-height: 1.4;
     }
     .chat-user {
-        background: #e8f0fb; border: 1px solid #b0c8e8;
-        border-radius: 14px 14px 4px 14px;
-        padding: 12px 16px; margin: 8px 0; color: #1a2340 !important;
+        background: #dce8f5; border: 1px solid #a8c4e0;
+        border-radius: 12px 12px 4px 12px;
+        padding: 12px 16px; margin: 8px 0; color: #1a2340;
     }
     .chat-bot {
-        background: #eafaea; border: 1px solid #a0d8a0;
-        border-radius: 14px 14px 14px 4px;
-        padding: 12px 16px; margin: 8px 0; color: #1a3a1a !important;
+        background: #d6f0d6; border: 1px solid #90c890;
+        border-radius: 12px 12px 12px 4px;
+        padding: 12px 16px; margin: 8px 0; color: #1a3a1a;
     }
     .stTabs [data-baseweb="tab-list"] {
-        background: #dce8f8; border-radius: 10px; padding: 4px; gap: 4px;
+        background: #d4e2f0; border-radius: 10px; padding: 4px; gap: 4px;
     }
     .stTabs [data-baseweb="tab"] {
-        border-radius: 8px; color: #2a4070 !important;
-        font-weight: 600; font-size: 0.9em;
+        border-radius: 8px; color: #3a5070; font-weight: 500;
     }
     .stTabs [aria-selected="true"] {
         background: #1e3a5f !important; color: #ffffff !important;
     }
-    .stButton > button {
-        border-radius: 8px; border: 1px solid #b0c8e8;
-        background: #ffffff; color: #1e3a5f !important;
-        font-weight: 500; font-size: 0.88em;
-    }
-    .stButton > button:hover {
-        background: #e8f0fb; border-color: #2a6dd9; color: #1e3a5f !important;
-    }
     .stButton > button[kind="primary"] {
-        background: linear-gradient(135deg, #1e5bb5 0%, #2a7de0 100%);
-        border: none; color: #ffffff !important; font-weight: 600;
+        background: linear-gradient(135deg, #1e5bb5, #3a7de0);
+        border: none; border-radius: 8px;
+        font-weight: 600; padding: 10px 24px; color: white;
     }
     .stButton > button[kind="primary"]:hover {
-        background: linear-gradient(135deg, #174d9e 0%, #1e6bc8 100%);
-        color: #ffffff !important;
+        background: linear-gradient(135deg, #174d9e, #2d6bc0);
+    }
+    .stButton > button {
+        border-radius: 8px; border: 1px solid #a8c4e0;
+        background: #ffffff; color: #1e3a5f; font-size: 0.85em;
+    }
+    .stButton > button:hover {
+        background: #dce8f5; border-color: #1e5bb5; color: #1e3a5f;
     }
     [data-testid="stExpander"] {
-        background: #ffffff; border: 1px solid #c8d8ec;
-        border-radius: 10px; margin-bottom: 6px;
+        background: #ffffff; border: 1px solid #c2d4e8;
+        border-radius: 10px; margin-bottom: 8px;
     }
-    [data-testid="stExpander"] summary,
-    [data-testid="stExpander"] p,
-    [data-testid="stExpander"] li { color: #1a2340 !important; }
-    .stCheckbox label,
-    .stCheckbox span { color: #1a2340 !important; font-size: 0.88em !important; }
+    .stCheckbox label { color: #1a2340 !important; font-size: 0.9em; }
     .stTextInput input {
-        background: #ffffff !important; border: 1px solid #b0c8e8 !important;
-        border-radius: 8px !important; color: #1a2340 !important;
+        background: #ffffff; border: 1px solid #a8c4e0;
+        border-radius: 8px; color: #1a2340;
     }
-    .stSelectbox label { color: #1a2340 !important; }
-    hr { border-color: #c8d8ec; margin: 16px 0; }
-    h1 { color: #0d1f3c !important; font-weight: 700 !important; }
-    h2 { color: #1a3460 !important; font-weight: 600 !important; }
-    h3 { color: #1e3a5f !important; font-weight: 600 !important; }
-    h4 { color: #2a4a70 !important; }
+    hr { border-color: #c2d4e8; }
+    h1 { color: #0e2240 !important; }
+    h2 { color: #1a3460 !important; }
+    h3 { color: #1e3a5f !important; }
     [data-testid="stAlert"] { border-radius: 8px; }
 </style>
 """, unsafe_allow_html=True)
 
-# ── Header ───────────────────────────────────────────────
+# ── Header ──────────────────────────────────────────────
 st.markdown("""
-<div style='text-align:center; padding:14px 0 4px 0;'>
-    <h1 style='font-size:2.3em; margin-bottom:4px;'>🔍 Prospect Intelligence Agent</h1>
+<div style='text-align:center; padding: 12px 0 6px 0;'>
+    <h1 style='font-size:2.2em; margin-bottom:4px; color:#0e2240;'>
+        🔍 Prospect Intelligence Agent
+    </h1>
     <p style='color:#4a6080; font-size:0.95em; margin:0;'>
         AI-powered account research &nbsp;·&nbsp; Territory intelligence
         &nbsp;·&nbsp; Discovery preparation
@@ -213,99 +200,67 @@ st.markdown("---")
 # ── Sidebar ──────────────────────────────────────────────
 with st.sidebar:
     st.markdown("""
-    <div style='text-align:center; padding:10px 0 6px 0;'>
+    <div style='text-align:center; padding:12px 0 8px 0;'>
         <span style='font-size:2em;'>⚙️</span>
-        <p style='font-size:0.8em; margin:4px 0 0 0; color:#a0c0e0;'>Configuration</p>
+        <p style='font-size:0.8em; margin:4px 0 0 0;'>Configuration</p>
     </div>
     """, unsafe_allow_html=True)
 
-    # ── Anthropic API Key — secure ───────────────────────
+    # ── Anthropic key — masked pre-fill ─────────────────
     st.markdown("#### 🔑 AI API Key")
-    if OWNER_API_KEY:
-        st.markdown("""
-        <div class='cred-info'>
-        ✅ Demo key active — app is ready to use.<br>
-        Enter your own key below to use your own quota.
-        </div>
-        """, unsafe_allow_html=True)
-    else:
-        st.markdown("""
-        <div class='cred-info'>
-        ⚠️ No demo key configured.<br>
-        Please enter your Anthropic API key below.
-        </div>
-        """, unsafe_allow_html=True)
-
-    user_api_key = st.text_input(
+    st.markdown("""
+    <p class='cred-hint'>
+    Pre-filled with demo key. Clear and enter your own key to use your own quota.
+    </p>
+    """, unsafe_allow_html=True)
+    api_key_input = st.text_input(
         "Anthropic API Key",
         type="password",
-        placeholder="sk-ant-... (optional)",
-        value="",                       # ← NEVER pre-fill
+        value=MASK if OWNER_API_KEY else "",
         label_visibility="collapsed"
     )
-    # Resolve — owner key stays server-side only
-    anthropic_key = user_api_key.strip() if user_api_key.strip() else OWNER_API_KEY
+    anthropic_key = resolve_credential(api_key_input, OWNER_API_KEY)
 
-    # ── Neo4j credentials — secure ───────────────────────
+    # ── Neo4j — masked pre-fill ─────────────────────────
     st.markdown("#### 🗄️ Database")
-    if OWNER_NEO4J_URI:
-        st.markdown("""
-        <div class='cred-info'>
-        ✅ Demo database active — app is ready to use.<br>
-        Enter your own Neo4j credentials below to use your own database.
-        </div>
-        """, unsafe_allow_html=True)
-    else:
-        st.markdown("""
-        <div class='cred-info'>
-        ⚠️ No demo database configured.<br>
-        Please enter your Neo4j credentials below.
-        </div>
-        """, unsafe_allow_html=True)
-
-    user_neo4j_uri = st.text_input(
+    st.markdown("""
+    <p class='cred-hint'>
+    Pre-filled with demo database. Clear and enter your own credentials to use your own Neo4j instance.
+    </p>
+    """, unsafe_allow_html=True)
+    uri_input = st.text_input(
         "Neo4j URI",
-        placeholder="neo4j+s://... (optional)",
-        value="",                       # ← NEVER pre-fill
+        placeholder="neo4j+s://...",
+        value=MASK if OWNER_NEO4J_URI else "",
         label_visibility="collapsed"
     )
-    user_neo4j_pwd = st.text_input(
+    pwd_input = st.text_input(
         "Neo4j Password",
         type="password",
-        placeholder="password (optional)",
-        value="",                       # ← NEVER pre-fill
+        value=MASK if OWNER_NEO4J_PWD else "",
         label_visibility="collapsed"
     )
-
-    # Resolve — owner credentials stay server-side only
-    neo4j_uri = user_neo4j_uri.strip() if user_neo4j_uri.strip() else OWNER_NEO4J_URI
-    neo4j_pwd = user_neo4j_pwd.strip() if user_neo4j_pwd.strip() else OWNER_NEO4J_PWD
+    neo4j_uri = resolve_credential(uri_input, OWNER_NEO4J_URI)
+    neo4j_pwd = resolve_credential(pwd_input, OWNER_NEO4J_PWD)
     neo4j_usr = "neo4j"
-
-    # Show current mode
-    using_own_db = bool(user_neo4j_uri.strip())
-    if using_own_db:
-        st.markdown("<div class='mode-badge-customer'>🔵 Using your database</div>", unsafe_allow_html=True)
-    else:
-        st.markdown("<div class='mode-badge-demo'>🟢 Using demo database</div>", unsafe_allow_html=True)
 
     st.markdown("---")
 
     # Territory stats
     try:
-        stats = get_graph_stats(neo4j_uri, neo4j_usr, neo4j_pwd)
+        stats = get_graph_stats()
         st.markdown("#### 📊 Territory Overview")
-        c1, c2 = st.columns(2)
-        c1.metric("Companies",   stats.get("Company",   0))
-        c2.metric("Tools",       stats.get("Tool",      0))
-        c1.metric("Pain Points", stats.get("PainPoint", 0))
-        c2.metric("Use Cases",   stats.get("UseCase",   0))
+        col1, col2 = st.columns(2)
+        col1.metric("Companies",   stats.get("Company",   0))
+        col2.metric("Tools",       stats.get("Tool",      0))
+        col1.metric("Pain Points", stats.get("PainPoint", 0))
+        col2.metric("Use Cases",   stats.get("UseCase",   0))
     except Exception:
         st.caption("Connect to Neo4j to see stats")
 
     st.markdown("---")
 
-    # Global spend — always owner DB
+    # Global spend tracker
     st.markdown("#### 🌍 Global Demo Usage")
     try:
         global_spend = get_global_spend()
@@ -345,9 +300,9 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("""
-    <p style='font-size:0.73em; text-align:center; color:#6090b0;'>
-        All research uses publicly available information.
-        Verify before use in customer engagements.
+    <p style='font-size:0.75em; text-align:center; opacity:0.6;'>
+        All research is based on publicly available information.
+        Always verify before use in customer engagements.
     </p>
     """, unsafe_allow_html=True)
 
@@ -364,15 +319,16 @@ tab1, tab2, tab3 = st.tabs([
 with tab1:
     st.markdown("""
     <div class='page-desc'>
-    <strong>How this works:</strong> Enter a company name and the research engine queries
-    multiple public sources — company websites, news articles, job postings, earnings
-    reports, and industry databases — to assemble a structured Account Intelligence Brief.
-    Each section is built from live web data, not cached templates. Sources are listed at
-    the top so you can verify before your call. The response streams live as it is generated.
+    <strong>How this works:</strong> Enter a company name and the research engine
+    queries multiple public sources — company websites, news articles, job postings,
+    earnings reports, and industry databases — to assemble a structured
+    Account Intelligence Brief. Each section is built from live web data, not cached
+    templates. Sources are listed at the top of every brief so you can verify and
+    dig deeper before your call. Response streams live as it is generated.
     </div>
     """, unsafe_allow_html=True)
 
-    # Cap check — only applies when using demo key
+    # Cap check
     cap_reached = False
     try:
         cap_reached = is_cap_reached() and not is_admin(anthropic_key)
@@ -385,7 +341,8 @@ with tab1:
         🚫 <strong>Demo usage limit reached.</strong><br><br>
         This live demo has reached its $1.00 usage cap to prevent abuse.
         To continue using this tool:<br>
-        • Enter <strong>your own Anthropic API key</strong> in the sidebar to bypass the cap<br>
+        • Clear the API key field in the sidebar and enter
+          <strong>your own Anthropic API key</strong> to bypass the cap<br>
         • Or <strong>clone the project</strong> from GitHub and run it locally<br><br>
         <em>Repository: github.com/rahulsahay123/rahulsahay_repo →
         Other-Technologies/Prospect-Intelligence</em>
@@ -406,23 +363,25 @@ with tab1:
 
         generate_btn = st.button(
             "🚀 Generate Intelligence Brief",
-            type="primary", use_container_width=True
+            type="primary",
+            use_container_width=True
         )
 
         if generate_btn:
             if not anthropic_key:
-                st.error("⚠️ No API key available. Please enter your own key in the sidebar.")
+                st.error("⚠️ Please enter your API key in the sidebar.")
             elif not company_name:
                 st.error("⚠️ Please enter a company name.")
             else:
                 st.markdown(f"""
                 <div class='info-card'>
-                    <span style='color:#1e5bb5; font-size:0.88em;'>
-                    ⏳ Researching <strong>{company_name}</strong> across public sources
-                    — streaming live as it is generated...
+                    <span style='color:#1e5bb5; font-size:0.85em;'>
+                    ⏳ Researching <strong>{company_name}</strong> across
+                    public sources — streaming live as it is generated...
                     </span>
                 </div>
                 """, unsafe_allow_html=True)
+
                 try:
                     client = anthropic.Anthropic(api_key=anthropic_key)
                     prompt = BRIEF_PROMPT.format(
@@ -433,7 +392,8 @@ with tab1:
                     stream_placeholder = st.empty()
 
                     with client.messages.stream(
-                        model="claude-opus-4-5", max_tokens=4000,
+                        model="claude-opus-4-5",
+                        max_tokens=4000,
                         messages=[{"role": "user", "content": prompt}]
                     ) as stream:
                         for text_chunk in stream.text_stream:
@@ -468,6 +428,7 @@ with tab1:
                 except Exception as e:
                     st.error(f"Something went wrong: {str(e)}")
 
+    # ── Display brief ────────────────────────────────────
     if "brief_text" in st.session_state:
         brief_text = st.session_state["brief_text"]
         company    = st.session_state["company_name"]
@@ -480,19 +441,19 @@ with tab1:
                 src_block = parts[1].split("##")[0].strip()
                 with st.expander("🔗  SOURCES", expanded=True):
                     st.markdown("""
-                    <p style='color:#4a6080; font-size:0.82em; margin:0 0 8px 0;'>
+                    <p style='color:#4a6080; font-size:0.8em; margin:0 0 8px 0;'>
                     Information drawn from the following publicly available sources:
                     </p>""", unsafe_allow_html=True)
                     st.markdown(src_block)
 
         sections = [
-            ("COMPANY SNAPSHOT",                 "🏢"),
-            ("DATA MATURITY SIGNALS",             "📈"),
-            ("PAIN POINTS & BUSINESS CHALLENGES", "⚠️"),
-            ("PLATFORM USE CASE FIT",             "🎯"),
-            ("COMPETITIVE LANDSCAPE",             "⚔️"),
-            ("DISCOVERY CALL STRATEGY",           "🗣️"),
-            ("KEY PEOPLE TO KNOW",                "👥"),
+            ("COMPANY SNAPSHOT",                  "🏢"),
+            ("DATA MATURITY SIGNALS",              "📈"),
+            ("PAIN POINTS & BUSINESS CHALLENGES",  "⚠️"),
+            ("PLATFORM USE CASE FIT",              "🎯"),
+            ("COMPETITIVE LANDSCAPE",              "⚔️"),
+            ("DISCOVERY CALL STRATEGY",            "🗣️"),
+            ("KEY PEOPLE TO KNOW",                 "👥"),
         ]
         for section, icon in sections:
             if f"## {section}" in brief_text:
@@ -538,7 +499,8 @@ with tab1:
                             brief_text=st.session_state["brief_text"]
                         )
                         ext_resp = client.messages.create(
-                            model="claude-opus-4-5", max_tokens=1000,
+                            model="claude-opus-4-5",
+                            max_tokens=1000,
                             messages=[{"role": "user", "content": ext_prompt}]
                         )
                         cost = log_tokens(
@@ -554,7 +516,7 @@ with tab1:
                             if raw.startswith("json"):
                                 raw = raw[4:]
                         entities = json.loads(raw.strip())
-                        write_to_graph(entities, neo4j_uri, neo4j_usr, neo4j_pwd)
+                        write_to_graph(entities)
                         st.success("✅ Saved to knowledge graph!")
                         st.rerun()
                     except json.JSONDecodeError as e:
@@ -569,17 +531,18 @@ with tab2:
     st.markdown("""
     <div class='page-desc'>
     <strong>How this works:</strong> Ask natural language questions about your entire
-    research territory. Every brief you save builds a structured knowledge database of
-    companies, tools, pain points, and stakeholders. The engine translates your question
-    into a database query, retrieves matching data, and returns a plain English answer —
-    surfacing cross-account patterns impossible to spot from individual briefs.
+    research territory. Every brief you save builds a structured knowledge database
+    of companies, tools, pain points, and stakeholders. The engine translates your
+    question into a database query, retrieves matching data, and returns a plain
+    English answer — surfacing cross-account patterns impossible to spot from
+    individual briefs.
     </div>
     """, unsafe_allow_html=True)
 
     if "chat_history" not in st.session_state:
         st.session_state["chat_history"] = []
 
-    def run_chat_question(question, api_key, db_uri, db_usr, db_pwd):
+    def run_chat_question(question, api_key):
         try:
             client = anthropic.Anthropic(api_key=api_key)
 
@@ -595,7 +558,7 @@ with tab2:
                 add_global_spend(cost)
 
             cypher_query = cypher_resp.content[0].text.strip()
-            results      = run_cypher(cypher_query, db_uri, db_usr, db_pwd)
+            results      = run_cypher(cypher_query)
 
             answer_resp = client.messages.create(
                 model="claude-opus-4-5", max_tokens=400,
@@ -633,14 +596,14 @@ with tab2:
         with q_cols[i % 3]:
             if st.button(suggestion, key=f"sug_{i}", use_container_width=True):
                 if not anthropic_key:
-                    st.error("⚠️ No API key available.")
+                    st.error("⚠️ Please enter your API key in the sidebar.")
                 else:
-                    with st.spinner("Searching territory data..."):
-                        run_chat_question(suggestion, anthropic_key,
-                                          neo4j_uri, neo4j_usr, neo4j_pwd)
+                    with st.spinner("Searching your territory data..."):
+                        run_chat_question(suggestion, anthropic_key)
                     st.rerun()
 
     st.markdown("---")
+
     for msg in st.session_state["chat_history"]:
         if msg["role"] == "user":
             st.markdown(
@@ -653,18 +616,17 @@ with tab2:
 
     st.markdown("#### ✏️ Or type your own question:")
     user_question = st.text_input(
-        "question",
+        "Ask a question about your territory",
         placeholder="e.g. Which companies use Redshift?",
         key="chat_input",
         label_visibility="collapsed"
     )
     if st.button("🔍 Ask", type="primary", use_container_width=True):
         if not anthropic_key:
-            st.error("⚠️ No API key available.")
+            st.error("⚠️ Please enter your API key in the sidebar.")
         elif user_question.strip():
-            with st.spinner("Searching territory data..."):
-                run_chat_question(user_question.strip(), anthropic_key,
-                                  neo4j_uri, neo4j_usr, neo4j_pwd)
+            with st.spinner("Searching your territory data..."):
+                run_chat_question(user_question.strip(), anthropic_key)
             st.rerun()
 
     if st.session_state.get("chat_history"):
@@ -682,9 +644,8 @@ with tab3:
     <strong>How this works:</strong> Every brief saved to the knowledge database
     automatically populates this graph. Nodes represent entities — companies, tools,
     pain points, use cases, stakeholders, industries, and competitors. Edges show
-    relationships between them. Use the checkboxes to filter node types and the
-    dropdown to focus on one account. Use the navigation buttons inside the graph
-    or scroll with your mouse wheel to zoom and pan.
+    relationships between them. Use the checkboxes to filter which node types are
+    visible, and the company dropdown to focus on a single account's connections.
     </div>
     """, unsafe_allow_html=True)
 
@@ -697,17 +658,17 @@ with tab3:
     """, unsafe_allow_html=True)
 
     colour_map = {
-        "Company":     "#1a6abf",
-        "Tool":        "#6d28b0",
+        "Company":     "#1a7abf",
+        "Tool":        "#7c3aad",
         "PainPoint":   "#c0392b",
-        "UseCase":     "#0e8a6e",
-        "Stakeholder": "#b07d10",
-        "Industry":    "#1a7a3a",
-        "Competitor":  "#b05a10"
+        "UseCase":     "#16a085",
+        "Stakeholder": "#d68910",
+        "Industry":    "#1e8449",
+        "Competitor":  "#ca6f1e"
     }
 
     try:
-        nodes, edges = read_graph(neo4j_uri, neo4j_usr, neo4j_pwd)
+        nodes, edges = read_graph()
 
         if not nodes:
             st.info("No data yet — generate a brief and save it to the knowledge graph first!")
@@ -740,18 +701,21 @@ with tab3:
                         if st.checkbox(f"● {ntype}", value=True, key=f"cb_{ntype}"):
                             selected_types.append(ntype)
 
+            st.markdown("---")
             legend_html = " &nbsp;&nbsp; ".join([
                 f"<span style='color:{v}; font-size:1.1em;'>●</span>"
                 f"<span style='color:#2a4060; font-size:0.82em;'> {k}</span>"
                 for k, v in colour_map.items()
             ])
             st.markdown(
-                f"<div style='margin:6px 0 10px 0;'>{legend_html}</div>",
+                f"<div style='margin:4px 0 10px 0;'>{legend_html}</div>",
                 unsafe_allow_html=True
             )
 
-            net = Network(height="620px", width="100%",
-                          bgcolor="#f4f7fb", font_color="#1a2340")
+            net = Network(
+                height="580px", width="100%",
+                bgcolor="#eef2f7", font_color="#1a2340"
+            )
             net.set_options("""
             {
               "interaction": {
@@ -795,11 +759,11 @@ with tab3:
                     )
                     if nid != anchor_id and anchor_id not in connected_ids:
                         continue
-                size = 34 if label == "Company" else 20
+                size = 32 if label == "Company" else 18
                 net.add_node(
                     nid, label=name, color=colour,
-                    title=f"<b style='color:#1a2340'>{label}</b>"
-                          f"<br><span style='color:#2a4060'>{name}</span>",
+                    title=f"<b style='color:#1a2340'>{label}</b><br>"
+                          f"<span style='color:#2a4060'>{name}</span>",
                     size=size, borderWidth=2, borderWidthSelected=4,
                     font={"size": 13, "color": "#1a2340",
                           "strokeWidth": 3, "strokeColor": "#ffffff"}
@@ -811,7 +775,7 @@ with tab3:
                     net.add_edge(
                         edge["source"], edge["target"],
                         title=edge["type"],
-                        color={"color": "#90a8c8", "highlight": "#1e5bb5"},
+                        color={"color": "#90a8c0", "highlight": "#1e5bb5"},
                         width=1.5
                     )
 
@@ -819,7 +783,7 @@ with tab3:
                 net.save_graph(f.name)
                 html_content = open(f.name, "r", encoding="utf-8").read()
 
-            st.components.v1.html(html_content, height=660, scrolling=False)
+            st.components.v1.html(html_content, height=600, scrolling=True)
 
     except Exception as e:
         st.error(f"Could not load graph: {str(e)}")
