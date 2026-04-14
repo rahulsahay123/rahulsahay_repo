@@ -20,21 +20,6 @@ This section covers my presales approach — discovery, technical demos, value a
 |---|---|
 | [Case Studies](case-studies/README.md) | Anonymized deal wins and approach |
 | [Frameworks](frameworks/README.md) | Discovery, demo, and value templates |
-# Presales
-
-This section covers my presales approach — discovery, technical demos, value articulation, and deal strategy.
-
----
-
-## Areas of Expertise
-
-- Discovery & qualification
-- Technical demos — Snowflake-led
-- ROI and value articulation
-- Stakeholder mapping and navigation
-- Competitive positioning
-
----
 
 ## Tools I've Built
 
