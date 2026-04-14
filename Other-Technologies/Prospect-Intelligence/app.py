@@ -7,23 +7,11 @@ import anthropic
 import json
 from dotenv import load_dotenv
 from prompts import BRIEF_PROMPT, EXTRACTION_PROMPT, CYPHER_PROMPT, ANSWER_PROMPT
-from graph import (write_to_graph, read_graph, run_cypher, get_graph_stats,
-                   get_global_spend, add_global_spend, is_cap_reached, GLOBAL_SPEND_CAP)
+from graph import write_to_graph, read_graph, run_cypher, get_graph_stats
 from pyvis.network import Network
 import tempfile
 
 load_dotenv()
-
-# ══════════════════════════════════════════════════════
-# OWNER SECRETS — loaded server-side only, never sent to UI
-# ══════════════════════════════════════════════════════
-OWNER_API_KEY   = os.getenv("ANTHROPIC_API_KEY", "")
-OWNER_NEO4J_URI = os.getenv("NEO4J_URI", "")
-OWNER_NEO4J_PWD = os.getenv("NEO4J_PASSWORD", "")
-
-# Visual mask — what the UI shows when owner creds are active.
-# Even clicking the eye icon reveals only this string, not the real value.
-MASK = "••••••••••••••••"
 
 st.set_page_config(
     page_title="Prospect Intelligence Agent",
@@ -31,57 +19,16 @@ st.set_page_config(
     layout="wide"
 )
 
-# ── Token tracking ──────────────────────────────────────
-def init_token_state():
-    if "token_log" not in st.session_state:
-        st.session_state["token_log"] = []
-
-def log_tokens(label, input_tokens, output_tokens):
-    cost = (input_tokens * 0.000015) + (output_tokens * 0.000075)
-    st.session_state["token_log"].append({
-        "label": label, "input": input_tokens,
-        "output": output_tokens, "cost": cost
-    })
-    return cost
-
-def session_totals():
-    log = st.session_state.get("token_log", [])
-    return {
-        "input":  sum(e["input"]  for e in log),
-        "output": sum(e["output"] for e in log),
-        "cost":   sum(e["cost"]   for e in log),
-        "calls":  len(log)
-    }
-
-def is_admin(api_key: str) -> bool:
-    return bool(OWNER_API_KEY) and api_key.strip() == OWNER_API_KEY.strip()
-
-def resolve_credential(user_input: str, owner_value: str) -> str:
-    """
-    If the user left the mask untouched → use owner value (server-side).
-    If the user cleared it and typed their own → use their value.
-    If the user cleared it entirely → fall back to owner value.
-    """
-    stripped = user_input.strip()
-    if stripped == MASK or stripped == "":
-        return owner_value
-    return stripped
-
-init_token_state()
-
-# ── CSS ─────────────────────────────────────────────────
 st.markdown("""
 <style>
     .stApp { background-color: #eef2f7; }
     .stApp, .stApp p, .stApp li, .stApp span { color: #1a2340; }
-
     [data-testid="stSidebar"] {
         background: linear-gradient(180deg, #1e3a5f 0%, #162d4e 100%);
         border-right: 1px solid #2d5a8e;
     }
     [data-testid="stSidebar"] * { color: #c8d8f0 !important; }
     [data-testid="stSidebar"] h4 { color: #ffffff !important; }
-
     .info-card {
         background: #ffffff; border: 1px solid #c2d4e8;
         border-radius: 12px; padding: 20px 24px;
@@ -94,33 +41,11 @@ st.markdown("""
     }
     [data-testid="stMetricLabel"] { color: #4a6080 !important; }
     [data-testid="stMetricValue"] { color: #1a2340 !important; }
-
     .page-desc {
         background: #dce8f5; border: 1px solid #a8c4e0;
         border-radius: 10px; padding: 14px 20px;
         color: #2a4060; font-size: 0.88em;
         margin-bottom: 24px; line-height: 1.6;
-    }
-    .disclaimer-bar {
-        background: #fff8e8; border: 1px solid #f0d080;
-        border-left: 4px solid #e0a800; border-radius: 8px;
-        padding: 10px 16px; font-size: 0.82em;
-        color: #5a4000; margin-bottom: 14px;
-    }
-    .audit-bar {
-        background: #eaf4ea; border: 1px solid #a8d8a8;
-        border-radius: 8px; padding: 8px 14px;
-        font-size: 0.82em; color: #1a4020; margin-bottom: 10px;
-    }
-    .cap-warning {
-        background: #fff0f0; border: 1px solid #f0a0a0;
-        border-left: 4px solid #c0392b; border-radius: 8px;
-        padding: 14px 18px; font-size: 0.9em;
-        color: #5a0000; margin-bottom: 14px;
-    }
-    .cred-hint {
-        font-size: 0.72em; color: #7090b0 !important;
-        margin: 2px 0 6px 0; line-height: 1.4;
     }
     .chat-user {
         background: #dce8f5; border: 1px solid #a8c4e0;
@@ -146,9 +71,6 @@ st.markdown("""
         border: none; border-radius: 8px;
         font-weight: 600; padding: 10px 24px; color: white;
     }
-    .stButton > button[kind="primary"]:hover {
-        background: linear-gradient(135deg, #174d9e, #2d6bc0);
-    }
     .stButton > button {
         border-radius: 8px; border: 1px solid #a8c4e0;
         background: #ffffff; color: #1e3a5f; font-size: 0.85em;
@@ -173,7 +95,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# ── Header ──────────────────────────────────────────────
 st.markdown("""
 <div style='text-align:center; padding: 12px 0 6px 0;'>
     <h1 style='font-size:2.2em; margin-bottom:4px; color:#0e2240;'>
@@ -185,19 +106,8 @@ st.markdown("""
     </p>
 </div>
 """, unsafe_allow_html=True)
-
-st.markdown("""
-<div class='disclaimer-bar'>
-⚠️ <strong>Educational Use Only:</strong> All company names, data, and research
-generated by this tool are for <strong>learning and demonstration purposes only</strong>.
-No proprietary or confidential information is used. All data is sourced from publicly
-available information. This tool does not claim any affiliation with, or endorsement
-by, any company mentioned.
-</div>
-""", unsafe_allow_html=True)
 st.markdown("---")
 
-# ── Sidebar ──────────────────────────────────────────────
 with st.sidebar:
     st.markdown("""
     <div style='text-align:center; padding:12px 0 8px 0;'>
@@ -206,97 +116,41 @@ with st.sidebar:
     </div>
     """, unsafe_allow_html=True)
 
-    # ── Anthropic key — masked pre-fill ─────────────────
     st.markdown("#### 🔑 AI API Key")
-    st.markdown("""
-    <p class='cred-hint'>
-    Pre-filled with demo key. Clear and enter your own key to use your own quota.
-    </p>
-    """, unsafe_allow_html=True)
-    api_key_input = st.text_input(
+    anthropic_key = st.text_input(
         "Anthropic API Key",
         type="password",
-        value=MASK if OWNER_API_KEY else "",
+        placeholder="sk-ant-...",
+        value=os.getenv("ANTHROPIC_API_KEY", ""),
         label_visibility="collapsed"
     )
-    anthropic_key = resolve_credential(api_key_input, OWNER_API_KEY)
 
-    # ── Neo4j — masked pre-fill ─────────────────────────
     st.markdown("#### 🗄️ Database")
-    st.markdown("""
-    <p class='cred-hint'>
-    Pre-filled with demo database. Clear and enter your own credentials to use your own Neo4j instance.
-    </p>
-    """, unsafe_allow_html=True)
-    uri_input = st.text_input(
+    neo4j_uri = st.text_input(
         "Neo4j URI",
         placeholder="neo4j+s://...",
-        value=MASK if OWNER_NEO4J_URI else "",
+        value=os.getenv("NEO4J_URI", ""),
         label_visibility="collapsed"
     )
-    pwd_input = st.text_input(
+    neo4j_password = st.text_input(
         "Neo4j Password",
         type="password",
-        value=MASK if OWNER_NEO4J_PWD else "",
+        value=os.getenv("NEO4J_PASSWORD", ""),
         label_visibility="collapsed"
     )
-    neo4j_uri = resolve_credential(uri_input, OWNER_NEO4J_URI)
-    neo4j_pwd = resolve_credential(pwd_input, OWNER_NEO4J_PWD)
-    neo4j_usr = "neo4j"
 
     st.markdown("---")
 
-    # Territory stats
     try:
         stats = get_graph_stats()
         st.markdown("#### 📊 Territory Overview")
         col1, col2 = st.columns(2)
-        col1.metric("Companies",   stats.get("Company",   0))
-        col2.metric("Tools",       stats.get("Tool",      0))
+        col1.metric("Companies",   stats.get("Company", 0))
+        col2.metric("Tools",       stats.get("Tool", 0))
         col1.metric("Pain Points", stats.get("PainPoint", 0))
-        col2.metric("Use Cases",   stats.get("UseCase",   0))
+        col2.metric("Use Cases",   stats.get("UseCase", 0))
     except Exception:
         st.caption("Connect to Neo4j to see stats")
-
-    st.markdown("---")
-
-    # Global spend tracker
-    st.markdown("#### 🌍 Global Demo Usage")
-    try:
-        global_spend = get_global_spend()
-        pct          = min(global_spend / GLOBAL_SPEND_CAP * 100, 100)
-        c1, c2 = st.columns(2)
-        c1.metric("Total Spend", f"${global_spend:.3f}")
-        c2.metric("Cap",         f"${GLOBAL_SPEND_CAP:.2f}")
-        st.progress(pct / 100)
-        remaining = GLOBAL_SPEND_CAP - global_spend
-        if global_spend >= GLOBAL_SPEND_CAP:
-            st.markdown(
-                "<p style='color:#ff8080; font-size:0.78em;'>🔴 Demo cap reached</p>",
-                unsafe_allow_html=True
-            )
-        else:
-            st.markdown(
-                f"<p style='color:#a0e0a0; font-size:0.78em;'>🟢 ${remaining:.3f} remaining</p>",
-                unsafe_allow_html=True
-            )
-    except Exception:
-        st.caption("Usage data unavailable")
-
-    st.markdown("---")
-
-    # Session token audit
-    totals = session_totals()
-    st.markdown("#### 🔢 Your Session Usage")
-    c1, c2 = st.columns(2)
-    c1.metric("API Calls",     totals["calls"])
-    c2.metric("Est. Cost",     f"${totals['cost']:.4f}")
-    c1.metric("Input Tokens",  totals["input"])
-    c2.metric("Output Tokens", totals["output"])
-    if totals["calls"] > 0:
-        if st.button("🗑️ Reset session log", use_container_width=True):
-            st.session_state["token_log"] = []
-            st.rerun()
 
     st.markdown("---")
     st.markdown("""
@@ -306,129 +160,76 @@ with st.sidebar:
     </p>
     """, unsafe_allow_html=True)
 
-# ── Tabs ─────────────────────────────────────────────────
 tab1, tab2, tab3 = st.tabs([
     "📋  Brief Generator",
     "💬  Territory Chat",
     "🕸️  Account Graph"
 ])
 
-# ════════════════════════════════════════════════════════
-# TAB 1 — BRIEF GENERATOR
-# ════════════════════════════════════════════════════════
+# ── TAB 1 ──────────────────────────────────────────────
 with tab1:
     st.markdown("""
     <div class='page-desc'>
     <strong>How this works:</strong> Enter a company name and the research engine
-    queries multiple public sources — company websites, news articles, job postings,
-    earnings reports, and industry databases — to assemble a structured
-    Account Intelligence Brief. Each section is built from live web data, not cached
-    templates. Sources are listed at the top of every brief so you can verify and
-    dig deeper before your call. Response streams live as it is generated.
+    queries multiple public sources to assemble a structured Account Intelligence Brief.
+    Sources are listed at the top. Response streams live as it is generated.
     </div>
     """, unsafe_allow_html=True)
 
-    # Cap check
-    cap_reached = False
-    try:
-        cap_reached = is_cap_reached() and not is_admin(anthropic_key)
-    except Exception:
-        pass
-
-    if cap_reached:
-        st.markdown("""
-        <div class='cap-warning'>
-        🚫 <strong>Demo usage limit reached.</strong><br><br>
-        This live demo has reached its $1.00 usage cap to prevent abuse.
-        To continue using this tool:<br>
-        • Clear the API key field in the sidebar and enter
-          <strong>your own Anthropic API key</strong> to bypass the cap<br>
-        • Or <strong>clone the project</strong> from GitHub and run it locally<br><br>
-        <em>Repository: github.com/rahulsahay123/rahulsahay_repo →
-        Other-Technologies/Prospect-Intelligence</em>
-        </div>
-        """, unsafe_allow_html=True)
-    else:
-        col1, col2 = st.columns([3, 2])
-        with col1:
-            company_name = st.text_input(
-                "🏢 Company Name",
-                placeholder="e.g. Zomato, PhonePe, HDFC Bank, Swiggy..."
-            )
-        with col2:
-            company_url = st.text_input(
-                "🌐 Company Website (optional)",
-                placeholder="e.g. https://www.zomato.com"
-            )
-
-        generate_btn = st.button(
-            "🚀 Generate Intelligence Brief",
-            type="primary",
-            use_container_width=True
+    col1, col2 = st.columns([3, 2])
+    with col1:
+        company_name = st.text_input(
+            "🏢 Company Name",
+            placeholder="e.g. Zomato, PhonePe, HDFC Bank, Swiggy..."
+        )
+    with col2:
+        company_url = st.text_input(
+            "🌐 Company Website (optional)",
+            placeholder="e.g. https://www.zomato.com"
         )
 
-        if generate_btn:
-            if not anthropic_key:
-                st.error("⚠️ Please enter your API key in the sidebar.")
-            elif not company_name:
-                st.error("⚠️ Please enter a company name.")
-            else:
-                st.markdown(f"""
-                <div class='info-card'>
-                    <span style='color:#1e5bb5; font-size:0.85em;'>
-                    ⏳ Researching <strong>{company_name}</strong> across
-                    public sources — streaming live as it is generated...
-                    </span>
-                </div>
-                """, unsafe_allow_html=True)
+    generate_btn = st.button(
+        "🚀 Generate Intelligence Brief",
+        type="primary", use_container_width=True
+    )
 
-                try:
-                    client = anthropic.Anthropic(api_key=anthropic_key)
-                    prompt = BRIEF_PROMPT.format(
-                        company=company_name,
-                        url=company_url or "Not provided"
-                    )
-                    brief_text         = ""
-                    stream_placeholder = st.empty()
+    if generate_btn:
+        if not anthropic_key:
+            st.error("⚠️ Please enter your API key in the sidebar.")
+        elif not company_name:
+            st.error("⚠️ Please enter a company name.")
+        else:
+            st.markdown(f"""
+            <div class='info-card'>
+                <span style='color:#1e5bb5; font-size:0.85em;'>
+                ⏳ Researching <strong>{company_name}</strong> — streaming live...
+                </span>
+            </div>
+            """, unsafe_allow_html=True)
+            try:
+                client = anthropic.Anthropic(api_key=anthropic_key)
+                prompt = BRIEF_PROMPT.format(
+                    company=company_name,
+                    url=company_url or "Not provided"
+                )
+                brief_text         = ""
+                stream_placeholder = st.empty()
+                with client.messages.stream(
+                    model="claude-opus-4-5", max_tokens=4000,
+                    messages=[{"role": "user", "content": prompt}]
+                ) as stream:
+                    for text_chunk in stream.text_stream:
+                        brief_text += text_chunk
+                        stream_placeholder.markdown(
+                            f"```\n{brief_text[-800:]}\n```"
+                        )
+                stream_placeholder.empty()
+                st.session_state["brief_text"]   = brief_text
+                st.session_state["company_name"] = company_name
+                st.success(f"✅ Brief ready for {company_name}!")
+            except Exception as e:
+                st.error(f"Something went wrong: {str(e)}")
 
-                    with client.messages.stream(
-                        model="claude-opus-4-5",
-                        max_tokens=4000,
-                        messages=[{"role": "user", "content": prompt}]
-                    ) as stream:
-                        for text_chunk in stream.text_stream:
-                            brief_text += text_chunk
-                            stream_placeholder.markdown(
-                                f"```\n{brief_text[-800:]}\n```"
-                            )
-                        final_msg = stream.get_final_message()
-
-                    cost = log_tokens(
-                        f"Brief — {company_name}",
-                        final_msg.usage.input_tokens,
-                        final_msg.usage.output_tokens
-                    )
-                    if not is_admin(anthropic_key):
-                        add_global_spend(cost)
-
-                    stream_placeholder.empty()
-                    st.session_state["brief_text"]   = brief_text
-                    st.session_state["company_name"] = company_name
-
-                    last = st.session_state["token_log"][-1]
-                    st.markdown(f"""
-                    <div class='audit-bar'>
-                    ✅ Brief ready &nbsp;|&nbsp;
-                    Input: <strong>{last['input']:,}</strong> tokens &nbsp;|&nbsp;
-                    Output: <strong>{last['output']:,}</strong> tokens &nbsp;|&nbsp;
-                    Cost: <strong>${last['cost']:.4f}</strong>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-                except Exception as e:
-                    st.error(f"Something went wrong: {str(e)}")
-
-    # ── Display brief ────────────────────────────────────
     if "brief_text" in st.session_state:
         brief_text = st.session_state["brief_text"]
         company    = st.session_state["company_name"]
@@ -440,20 +241,16 @@ with tab1:
             if len(parts) > 1:
                 src_block = parts[1].split("##")[0].strip()
                 with st.expander("🔗  SOURCES", expanded=True):
-                    st.markdown("""
-                    <p style='color:#4a6080; font-size:0.8em; margin:0 0 8px 0;'>
-                    Information drawn from the following publicly available sources:
-                    </p>""", unsafe_allow_html=True)
                     st.markdown(src_block)
 
         sections = [
-            ("COMPANY SNAPSHOT",                  "🏢"),
-            ("DATA MATURITY SIGNALS",              "📈"),
-            ("PAIN POINTS & BUSINESS CHALLENGES",  "⚠️"),
-            ("PLATFORM USE CASE FIT",              "🎯"),
-            ("COMPETITIVE LANDSCAPE",              "⚔️"),
-            ("DISCOVERY CALL STRATEGY",            "🗣️"),
-            ("KEY PEOPLE TO KNOW",                 "👥"),
+            ("COMPANY SNAPSHOT",                 "🏢"),
+            ("DATA MATURITY SIGNALS",             "📈"),
+            ("PAIN POINTS & BUSINESS CHALLENGES", "⚠️"),
+            ("PLATFORM USE CASE FIT",             "🎯"),
+            ("COMPETITIVE LANDSCAPE",             "⚔️"),
+            ("DISCOVERY CALL STRATEGY",           "🗣️"),
+            ("KEY PEOPLE TO KNOW",                "👥"),
         ]
         for section, icon in sections:
             if f"## {section}" in brief_text:
@@ -490,52 +287,38 @@ with tab1:
             m4.metric("🧠 Maturity",     extract_metric(metrics_raw, "MATURITY"))
 
         st.markdown("---")
-        if not cap_reached:
-            if st.button("💾 Save to Knowledge Graph", use_container_width=True):
-                with st.spinner("Extracting entities and saving... ⏳"):
-                    try:
-                        client     = anthropic.Anthropic(api_key=anthropic_key)
-                        ext_prompt = EXTRACTION_PROMPT.format(
-                            brief_text=st.session_state["brief_text"]
-                        )
-                        ext_resp = client.messages.create(
-                            model="claude-opus-4-5",
-                            max_tokens=1000,
-                            messages=[{"role": "user", "content": ext_prompt}]
-                        )
-                        cost = log_tokens(
-                            f"Extraction — {company}",
-                            ext_resp.usage.input_tokens,
-                            ext_resp.usage.output_tokens
-                        )
-                        if not is_admin(anthropic_key):
-                            add_global_spend(cost)
-                        raw = ext_resp.content[0].text.strip()
-                        if raw.startswith("```"):
-                            raw = raw.split("```")[1]
-                            if raw.startswith("json"):
-                                raw = raw[4:]
-                        entities = json.loads(raw.strip())
-                        write_to_graph(entities)
-                        st.success("✅ Saved to knowledge graph!")
-                        st.rerun()
-                    except json.JSONDecodeError as e:
-                        st.error(f"Could not parse entity data: {str(e)}")
-                    except Exception as e:
-                        st.error(f"Graph write failed: {str(e)}")
+        if st.button("💾 Save to Knowledge Graph", use_container_width=True):
+            with st.spinner("Extracting entities and saving... ⏳"):
+                try:
+                    client     = anthropic.Anthropic(api_key=anthropic_key)
+                    ext_prompt = EXTRACTION_PROMPT.format(
+                        brief_text=st.session_state["brief_text"]
+                    )
+                    ext_resp = client.messages.create(
+                        model="claude-opus-4-5", max_tokens=1000,
+                        messages=[{"role": "user", "content": ext_prompt}]
+                    )
+                    raw = ext_resp.content[0].text.strip()
+                    if raw.startswith("```"):
+                        raw = raw.split("```")[1]
+                        if raw.startswith("json"):
+                            raw = raw[4:]
+                    entities = json.loads(raw.strip())
+                    write_to_graph(entities)
+                    st.success("✅ Saved to knowledge graph!")
+                    st.rerun()
+                except json.JSONDecodeError as e:
+                    st.error(f"Could not parse entity data: {str(e)}")
+                except Exception as e:
+                    st.error(f"Graph write failed: {str(e)}")
 
-# ════════════════════════════════════════════════════════
-# TAB 2 — TERRITORY CHAT
-# ════════════════════════════════════════════════════════
+# ── TAB 2 ──────────────────────────────────────────────
 with tab2:
     st.markdown("""
     <div class='page-desc'>
     <strong>How this works:</strong> Ask natural language questions about your entire
-    research territory. Every brief you save builds a structured knowledge database
-    of companies, tools, pain points, and stakeholders. The engine translates your
-    question into a database query, retrieves matching data, and returns a plain
-    English answer — surfacing cross-account patterns impossible to spot from
-    individual briefs.
+    research territory. The engine translates your question into a database query,
+    retrieves matching data, and returns a plain English answer.
     </div>
     """, unsafe_allow_html=True)
 
@@ -544,23 +327,15 @@ with tab2:
 
     def run_chat_question(question, api_key):
         try:
-            client = anthropic.Anthropic(api_key=api_key)
-
-            cypher_resp = client.messages.create(
+            client       = anthropic.Anthropic(api_key=api_key)
+            cypher_resp  = client.messages.create(
                 model="claude-opus-4-5", max_tokens=300,
                 messages=[{"role": "user",
                            "content": CYPHER_PROMPT.format(question=question)}]
             )
-            cost = log_tokens("Cypher query",
-                              cypher_resp.usage.input_tokens,
-                              cypher_resp.usage.output_tokens)
-            if not is_admin(api_key):
-                add_global_spend(cost)
-
             cypher_query = cypher_resp.content[0].text.strip()
             results      = run_cypher(cypher_query)
-
-            answer_resp = client.messages.create(
+            answer_resp  = client.messages.create(
                 model="claude-opus-4-5", max_tokens=400,
                 messages=[{"role": "user",
                            "content": ANSWER_PROMPT.format(
@@ -568,12 +343,6 @@ with tab2:
                                results=json.dumps(results, indent=2)
                            )}]
             )
-            cost = log_tokens("Chat answer",
-                              answer_resp.usage.input_tokens,
-                              answer_resp.usage.output_tokens)
-            if not is_admin(api_key):
-                add_global_spend(cost)
-
             answer = answer_resp.content[0].text.strip()
             st.session_state["chat_history"].append(
                 {"role": "user",      "content": question})
@@ -603,7 +372,6 @@ with tab2:
                     st.rerun()
 
     st.markdown("---")
-
     for msg in st.session_state["chat_history"]:
         if msg["role"] == "user":
             st.markdown(
@@ -618,8 +386,7 @@ with tab2:
     user_question = st.text_input(
         "Ask a question about your territory",
         placeholder="e.g. Which companies use Redshift?",
-        key="chat_input",
-        label_visibility="collapsed"
+        key="chat_input", label_visibility="collapsed"
     )
     if st.button("🔍 Ask", type="primary", use_container_width=True):
         if not anthropic_key:
@@ -635,25 +402,13 @@ with tab2:
             st.session_state["chat_history"] = []
             st.rerun()
 
-# ════════════════════════════════════════════════════════
-# TAB 3 — ACCOUNT GRAPH
-# ════════════════════════════════════════════════════════
+# ── TAB 3 ──────────────────────────────────────────────
 with tab3:
     st.markdown("""
     <div class='page-desc'>
     <strong>How this works:</strong> Every brief saved to the knowledge database
-    automatically populates this graph. Nodes represent entities — companies, tools,
-    pain points, use cases, stakeholders, industries, and competitors. Edges show
-    relationships between them. Use the checkboxes to filter which node types are
-    visible, and the company dropdown to focus on a single account's connections.
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.markdown("""
-    <div class='disclaimer-bar'>
-    📚 <strong>Educational purpose only:</strong> All company data shown in this graph
-    is derived from publicly available sources and is used solely for learning and
-    demonstration. No affiliation with or endorsement by any company is implied.
+    populates this graph. Use checkboxes to filter node types and the dropdown
+    to focus on one account. Scroll inside the graph to zoom, drag to pan.
     </div>
     """, unsafe_allow_html=True)
 
@@ -721,7 +476,7 @@ with tab3:
               "interaction": {
                 "navigationButtons": true, "keyboard": true,
                 "zoomView": true, "dragView": true,
-                "hover": true, "tooltipDelay": 100, "zoomSpeed": 1
+                "hover": true, "tooltipDelay": 100
               },
               "physics": {
                 "barnesHut": {
@@ -736,7 +491,7 @@ with tab3:
                           "strokeWidth": 3, "strokeColor": "#ffffff" }
               },
               "edges": {
-                "smooth": { "type": "continuous" }, "shadow": false,
+                "smooth": { "type": "continuous" },
                 "font": { "size": 10, "color": "#2a4060", "align": "middle",
                           "strokeWidth": 2, "strokeColor": "#ffffff" }
               }
