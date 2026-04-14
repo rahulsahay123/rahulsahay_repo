@@ -8,7 +8,7 @@ Projects and work across the broader data & analytics stack beyond Snowflake.
 
 | Technology | GitHub Repo | Notes |
 |---|---|---|
-| [Add Tech] | 🚧 Coming soon | |
+| Prospect Intelligence Agent | [View](Prospect-Intelligence/Prospect-Intelligence-Agent.md) | Python + LLM APIs — Presales tool |
 
 ---
 
