@@ -16,12 +16,20 @@ import tempfile
 
 load_dotenv()
 
-# ── Owner key loaded silently — NEVER passed to frontend ──
-OWNER_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+# ══════════════════════════════════════════════════════
+# ALL SECRETS LOADED SERVER-SIDE ONLY — NEVER IN UI
+# ══════════════════════════════════════════════════════
+OWNER_API_KEY  = os.getenv("ANTHROPIC_API_KEY", "")
+# Neo4j credentials used only in graph.py via dotenv/secrets
+# No need to reference them here — graph.py loads them independently
 
-st.set_page_config(page_title="Prospect Intelligence Agent", page_icon="🔍", layout="wide")
+st.set_page_config(
+    page_title="Prospect Intelligence Agent",
+    page_icon="🔍",
+    layout="wide"
+)
 
-# ── Token tracking ─────────────────────────────────────
+# ── Token tracking ──────────────────────────────────────
 def init_token_state():
     if "token_log" not in st.session_state:
         st.session_state["token_log"] = []
@@ -44,12 +52,11 @@ def session_totals():
     }
 
 def is_admin(api_key: str) -> bool:
-    """True only if the resolved key matches the owner key from secrets."""
     return bool(OWNER_API_KEY) and api_key.strip() == OWNER_API_KEY.strip()
 
 init_token_state()
 
-# ── CSS ────────────────────────────────────────────────
+# ── CSS ─────────────────────────────────────────────────
 st.markdown("""
 <style>
     .stApp { background-color: #f4f7fb; }
@@ -69,7 +76,6 @@ st.markdown("""
         background: rgba(255,255,255,0.08) !important;
         border: 1px solid rgba(255,255,255,0.15) !important;
     }
-
     .info-card {
         background: #ffffff; border: 1px solid #c8d8ec;
         border-radius: 12px; padding: 18px 22px;
@@ -82,7 +88,6 @@ st.markdown("""
     }
     [data-testid="stMetricLabel"] { color: #4a6080 !important; font-size: 0.82em !important; }
     [data-testid="stMetricValue"] { color: #1a2340 !important; font-weight: 700 !important; }
-
     .page-desc {
         background: #e8f0fb; border: 1px solid #b0c8e8;
         border-left: 4px solid #2a6dd9; border-radius: 8px;
@@ -107,7 +112,14 @@ st.markdown("""
         color: #5a0000 !important; margin-bottom: 14px;
     }
     .key-info {
-        background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+        background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.12);
+        border-radius: 8px; padding: 8px 12px; margin-bottom: 8px;
+        font-size: 0.78em; color: #a0c8e8 !important; line-height: 1.5;
+    }
+    .db-info {
+        background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.12);
         border-radius: 8px; padding: 8px 12px; margin-bottom: 8px;
         font-size: 0.78em; color: #a0c8e8 !important;
     }
@@ -170,7 +182,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# ── Header ─────────────────────────────────────────────
+# ── Header ──────────────────────────────────────────────
 st.markdown("""
 <div style='text-align:center; padding:14px 0 4px 0;'>
     <h1 style='font-size:2.3em; margin-bottom:4px;'>🔍 Prospect Intelligence Agent</h1>
@@ -192,7 +204,7 @@ by, any company mentioned.
 """, unsafe_allow_html=True)
 st.markdown("---")
 
-# ── Sidebar ─────────────────────────────────────────────
+# ── Sidebar ──────────────────────────────────────────────
 with st.sidebar:
     st.markdown("""
     <div style='text-align:center; padding:10px 0 6px 0;'>
@@ -201,22 +213,20 @@ with st.sidebar:
     </div>
     """, unsafe_allow_html=True)
 
-    # ── Secure key handling ──────────────────────────────
+    # ── API Key — secure ────────────────────────────────
     st.markdown("#### 🔑 API Key")
-
-    # Show whether demo key is available
     if OWNER_API_KEY:
         st.markdown("""
         <div class='key-info'>
-        ✅ Demo key active — you can use the app directly.<br>
-        Optionally enter your own key below to use your own quota.
+        ✅ Demo key active — app is ready to use.<br>
+        Optionally enter your own key to use your own quota.
         </div>
         """, unsafe_allow_html=True)
     else:
         st.markdown("""
         <div class='key-info'>
         ⚠️ No demo key configured.<br>
-        Please enter your own Anthropic API key to use the app.
+        Please enter your own Anthropic API key below.
         </div>
         """, unsafe_allow_html=True)
 
@@ -224,22 +234,22 @@ with st.sidebar:
         "Your Anthropic API Key (optional)",
         type="password",
         placeholder="sk-ant-... (optional)",
-        value="",          # ← NEVER pre-fill with owner key
+        value="",                          # ← NEVER pre-fill
         label_visibility="collapsed"
     )
-
-    # Resolve key — owner key stays server-side only
+    # Resolve key entirely in backend — never shown in UI
     anthropic_key = user_provided_key.strip() if user_provided_key.strip() else OWNER_API_KEY
 
+    # ── Database — secure ───────────────────────────────
     st.markdown("#### 🗄️ Database")
-    neo4j_uri = st.text_input(
-        "Neo4j URI", placeholder="neo4j+s://...",
-        value=os.getenv("NEO4J_URI", ""), label_visibility="collapsed"
-    )
-    neo4j_password = st.text_input(
-        "Neo4j Password", type="password",
-        value=os.getenv("NEO4J_PASSWORD", ""), label_visibility="collapsed"
-    )
+    st.markdown("""
+    <div class='db-info'>
+    🔒 Database connection is configured securely on the server.<br>
+    No credentials required from users.
+    </div>
+    """, unsafe_allow_html=True)
+    # Neo4j credentials loaded directly in graph.py from secrets
+    # Nothing exposed here
 
     st.markdown("---")
 
@@ -257,7 +267,7 @@ with st.sidebar:
 
     st.markdown("---")
 
-    # Global spend
+    # Global spend tracker
     st.markdown("#### 🌍 Global Demo Usage")
     try:
         global_spend = get_global_spend()
@@ -268,8 +278,10 @@ with st.sidebar:
         st.progress(pct / 100)
         remaining = GLOBAL_SPEND_CAP - global_spend
         if global_spend >= GLOBAL_SPEND_CAP:
-            st.markdown("<p style='color:#ff8080; font-size:0.78em;'>🔴 Demo cap reached</p>",
-                        unsafe_allow_html=True)
+            st.markdown(
+                "<p style='color:#ff8080; font-size:0.78em;'>🔴 Demo cap reached</p>",
+                unsafe_allow_html=True
+            )
         else:
             st.markdown(
                 f"<p style='color:#a0e0a0; font-size:0.78em;'>🟢 ${remaining:.3f} remaining</p>",
@@ -280,7 +292,7 @@ with st.sidebar:
 
     st.markdown("---")
 
-    # Session usage
+    # Session token audit
     totals = session_totals()
     st.markdown("#### 🔢 Your Session Usage")
     c1, c2 = st.columns(2)
@@ -301,7 +313,7 @@ with st.sidebar:
     </p>
     """, unsafe_allow_html=True)
 
-# ── Tabs ────────────────────────────────────────────────
+# ── Tabs ─────────────────────────────────────────────────
 tab1, tab2, tab3 = st.tabs([
     "📋  Brief Generator",
     "💬  Territory Chat",
@@ -322,6 +334,7 @@ with tab1:
     </div>
     """, unsafe_allow_html=True)
 
+    # Cap check
     cap_reached = False
     try:
         cap_reached = is_cap_reached() and not is_admin(anthropic_key)
@@ -387,7 +400,9 @@ with tab1:
                     ) as stream:
                         for text_chunk in stream.text_stream:
                             brief_text += text_chunk
-                            stream_placeholder.markdown(f"```\n{brief_text[-800:]}\n```")
+                            stream_placeholder.markdown(
+                                f"```\n{brief_text[-800:]}\n```"
+                            )
                         final_msg = stream.get_final_message()
 
                     cost = log_tokens(
@@ -415,6 +430,7 @@ with tab1:
                 except Exception as e:
                     st.error(f"Something went wrong: {str(e)}")
 
+    # Display brief
     if "brief_text" in st.session_state:
         brief_text = st.session_state["brief_text"]
         company    = st.session_state["company_name"]
@@ -529,6 +545,7 @@ with tab2:
     def run_chat_question(question, api_key):
         try:
             client = anthropic.Anthropic(api_key=api_key)
+
             cypher_resp = client.messages.create(
                 model="claude-opus-4-5", max_tokens=300,
                 messages=[{"role": "user",
@@ -598,8 +615,10 @@ with tab2:
 
     st.markdown("#### ✏️ Or type your own question:")
     user_question = st.text_input(
-        "question", placeholder="e.g. Which companies use Redshift?",
-        key="chat_input", label_visibility="collapsed"
+        "question",
+        placeholder="e.g. Which companies use Redshift?",
+        key="chat_input",
+        label_visibility="collapsed"
     )
     if st.button("🔍 Ask", type="primary", use_container_width=True):
         if not anthropic_key:
