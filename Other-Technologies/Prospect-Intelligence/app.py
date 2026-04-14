@@ -3,6 +3,8 @@ import anthropic
 import os
 import json
 from dotenv import load_dotenv
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 from prompts import BRIEF_PROMPT, EXTRACTION_PROMPT, CYPHER_PROMPT, ANSWER_PROMPT
 from graph import (write_to_graph, read_graph, run_cypher, get_graph_stats,
                    get_global_spend, add_global_spend, is_cap_reached, GLOBAL_SPEND_CAP)
