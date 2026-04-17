@@ -19,15 +19,17 @@ I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack �
 
 ## Published Articles
 
-> 5 articles published in **Towards AI** | Auto-updated daily
+> 7 articles published in **Towards AI** | Auto-updated daily
 
 | # | Article | Publication | Date | Link |
 |---|---|---|---|---|
-| 1 | I Told Snowflake’s AI to Find Our Hidden PII. It Did More Than That | Towards AI | Apr 11, 2026 | [Read](https://pub.towardsai.net/i-told-snowflakes-ai-to-find-our-hidden-pii-it-did-more-than-that-1e303a1c9bc2?source=rss-5eec1b8693b------2) |
-| 2 | Unlocking Cortex Code: The Agent Architecture, AGENTS.md, and Custom Skills | Towards AI | Apr 07, 2026 | [Read](https://pub.towardsai.net/unlocking-cortex-code-the-agent-architecture-agents-md-and-custom-skills-6cb496a7ddf9?source=rss-5eec1b8693b------2) |
-| 3 | How Snowflake Cortex Code (CoCo) Works with RBAC: A Complete Security Guide | Towards AI | Apr 07, 2026 | [Read](https://pub.towardsai.net/how-snowflake-cortex-code-coco-works-with-rbac-a-complete-security-guide-6d9934acb522?source=rss-5eec1b8693b------2) |
-| 4 | Cortex Code in Snowflake: How to Use It Without Burning Credits | Towards AI | Apr 05, 2026 | [Read](https://pub.towardsai.net/cortex-code-in-snowflake-how-to-use-it-without-burning-credits-f9e3c650aa78?source=rss-5eec1b8693b------2) |
-| 5 | Snowflake Intelligence Just Solved Claims Chaos in 3 Days | Towards AI | Dec 09, 2025 | [Read](https://pub.towardsai.net/snowflake-intelligence-just-solved-claims-chaos-in-3-days-21417192c0d3?source=rss-5eec1b8693b------2) |
+| 1 | Cut EDA Time from Hours to Minutes with Snowflake Cortex Code | Towards AI | Apr 16, 2026 | [Read](https://pub.towardsai.net/cut-eda-time-from-hours-to-minutes-with-snowflake-cortex-code-e2ad9c8436a9?source=rss-5eec1b8693b------2) |
+| 2 | One Too Many Late Nights on Prospect Research. “So I Built This” | Towards AI | Apr 16, 2026 | [Read](https://pub.towardsai.net/one-too-many-late-nights-on-prospect-research-so-i-built-this-2b6b4623d750?source=rss-5eec1b8693b------2) |
+| 3 | I Told Snowflake’s AI to Find Our Hidden PII. It Did More Than That | Towards AI | Apr 11, 2026 | [Read](https://pub.towardsai.net/i-told-snowflakes-ai-to-find-our-hidden-pii-it-did-more-than-that-1e303a1c9bc2?source=rss-5eec1b8693b------2) |
+| 4 | Unlocking Cortex Code: The Agent Architecture, AGENTS.md, and Custom Skills | Towards AI | Apr 07, 2026 | [Read](https://pub.towardsai.net/unlocking-cortex-code-the-agent-architecture-agents-md-and-custom-skills-6cb496a7ddf9?source=rss-5eec1b8693b------2) |
+| 5 | How Snowflake Cortex Code (CoCo) Works with RBAC: A Complete Security Guide | Towards AI | Apr 07, 2026 | [Read](https://pub.towardsai.net/how-snowflake-cortex-code-coco-works-with-rbac-a-complete-security-guide-6d9934acb522?source=rss-5eec1b8693b------2) |
+| 6 | Cortex Code in Snowflake: How to Use It Without Burning Credits | Towards AI | Apr 05, 2026 | [Read](https://pub.towardsai.net/cortex-code-in-snowflake-how-to-use-it-without-burning-credits-f9e3c650aa78?source=rss-5eec1b8693b------2) |
+| 7 | Snowflake Intelligence Just Solved Claims Chaos in 3 Days | Towards AI | Dec 09, 2025 | [Read](https://pub.towardsai.net/snowflake-intelligence-just-solved-claims-chaos-in-3-days-21417192c0d3?source=rss-5eec1b8693b------2) |
 
 ---
 
