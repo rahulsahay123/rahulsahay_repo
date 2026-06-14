@@ -19,7 +19,7 @@ I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack ‚Ä
 
 ## Published Articles
 
-> 9 articles published in **Towards AI** | Auto-updated daily
+> 8 articles published in **Towards AI** | Auto-updated daily
 
 | # | Article | Publication | Date | Link |
 |---|---|---|---|---|
@@ -31,7 +31,6 @@ I write about Snowflake Cortex, AI/ML capabilities, and the modern data stack ‚Ä
 | 6 | The Missing Layer in AI Data Pipelines: Why Spec-Driven Development Matters | Towards AI | Apr 22, 2026 | [Read](https://pub.towardsai.net/the-missing-layer-in-ai-data-pipelines-why-spec-driven-development-matters-244b48aeb7a6?source=rss-5eec1b8693b------2) |
 | 7 | Cut EDA Time from Hours to Minutes with Snowflake Cortex Code | Towards AI | Apr 16, 2026 | [Read](https://pub.towardsai.net/cut-eda-time-from-hours-to-minutes-with-snowflake-cortex-code-e2ad9c8436a9?source=rss-5eec1b8693b------2) |
 | 8 | One Too Many Late Nights on Prospect Research. ‚ÄúSo I Built This‚Äù | Towards AI | Apr 16, 2026 | [Read](https://pub.towardsai.net/one-too-many-late-nights-on-prospect-research-so-i-built-this-2b6b4623d750?source=rss-5eec1b8693b------2) |
-| 9 | I Told Snowflake‚Äôs AI to Find Our Hidden PII. It Did More Than That | Towards AI | Apr 11, 2026 | [Read](https://pub.towardsai.net/i-told-snowflakes-ai-to-find-our-hidden-pii-it-did-more-than-that-1e303a1c9bc2?source=rss-5eec1b8693b------2) |
 
 ---
 
